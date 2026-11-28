@@ -25,42 +25,9 @@
 
 ## 事前準備（研修の前に済ませる）
 
-macOS を前提に書いています。次の 3 つを自分の PC に入れます。
+macOS を前提に書いています。自分の PC に入れるのは、Docker だけです。演習で使うそのほかのコマンド（`curl` や `sed`）は、macOS に最初から入っています。
 
-### 1. Nix
-
-開発に使うツールを、プロジェクトごとに同じバージョンでそろえる仕組みです。ターミナルで次を実行します。
-
-```sh
-sh <(curl --proto '=https' --tlsv1.2 -L https://nixos.org/nix/install)
-```
-
-途中で次のように聞かれます。
-
-- `Password:` と出たら、Mac にログインするときのパスワードを入れて Enter を押します（入力した文字は表示されません）。
-- `[y/n]` で続けてよいかを聞かれたら、`y` を入れて Enter を押します。
-
-入力待ちの状態（プロンプト）に戻ったら完了です。ターミナルを開き直します。
-
-そのあと、「flakes」という機能を有効にします（すでに有効なら不要です）。flakes は、使うツールとそのバージョンを `flake.nix` というファイルに書いておき、誰の PC でも同じものをそろえる Nix の機能です。この演習のツールは、この仕組みで入ります。
-
-```sh
-mkdir -p ~/.config/nix
-echo "experimental-features = nix-command flakes" >> ~/.config/nix/nix.conf
-```
-
-### 2. direnv
-
-ディレクトリに入ると、そのディレクトリ用の設定（使うツールや環境変数）を自動で読み込むツールです。Nix で入れ、シェル（zsh）が direnv を呼び出すように設定します。1 行目の `nixpkgs#direnv` は、「Nix のパッケージ集（nixpkgs）の中の direnv」という意味です。
-
-```sh
-nix profile install nixpkgs#direnv
-echo 'eval "$(direnv hook zsh)"' >> ~/.zshrc
-```
-
-設定したら、ターミナルを開き直します。
-
-### 3. Docker
+### Docker
 
 アプリを「コンテナ」という箱に入れて、PC の環境を汚さずに動かす仕組みです。Mac で Docker を動かすには、Docker Desktop というアプリを入れます。すでに Docker Desktop や、同じ役割のアプリ（OrbStack など）が入っていれば、それを使ってかまいません。
 
@@ -74,11 +41,9 @@ echo 'eval "$(direnv hook zsh)"' >> ~/.zshrc
 
 ### 入ったかの確かめ方
 
-Docker のアプリを起動した状態で、次の 4 つを実行します。どれもバージョン（`2.37.0` のような数字）が表示されれば OK です。
+Docker のアプリを起動した状態で、次の 2 つを実行します。どちらもバージョン（`2.37.0` のような数字）が表示されれば OK です。
 
 ```sh
-nix --version
-direnv --version
 docker compose version
 docker info --format '{{.ServerVersion}}'
 ```
@@ -100,16 +65,7 @@ cd ~/security-training/exercises
 次を実行します。
 
 ```sh
-direnv allow          # 初回だけ。curl・jq・Node.js が入り、環境変数 APP_URL と TRAP_URL が設定される
 docker compose up -d --build  # れんしゅう商店を作って起動する（初回は数分かかる）
-```
-
-`exercises` に移動した直後に、``direnv: error ... .envrc is blocked. Run `direnv allow` to approve its content`` という表示が出ることがあります。これは「このディレクトリの設定をまだ読み込んでよいと許可していない」という意味で、故障ではありません。`direnv allow` を実行すれば消えます。
-
-`direnv allow` を初めて実行すると、Nix がツールをダウンロードするので、数分かかることがあります。最後に次のような行（`APP_URL` と `TRAP_URL` を含む長い行）が出れば成功です。
-
-```text
-direnv: export +APP_URL ... +TRAP_URL ...
 ```
 
 `--build` は、`app/` にあるお店のコードからコンテナを作り直す指定です。初回は、もとになる Node.js のコンテナをインターネットからダウンロードします。
@@ -119,8 +75,8 @@ direnv: export +APP_URL ... +TRAP_URL ...
 次の 2 つを実行します。
 
 ```sh
-curl -s "$APP_URL/status"
-curl -s -o /dev/null -w "%{http_code}\n" "$TRAP_URL/"
+curl -s http://127.0.0.1:3000/status
+curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:3001/
 ```
 
 次のように表示されれば準備完了です。
