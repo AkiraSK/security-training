@@ -1,0 +1,1086 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>エンジニアのためのセキュリティ入門</title>
+<!-- Fonts: IBM Plex Sans JP（本文）と IBM Plex Mono（ラベル・コード） -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;500;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* ===========================================
+   THEME: セキュリティ勧告風（スタイル C）
+   色を変えるときは、ここの変数だけを変える
+   =========================================== */
+:root {
+  --stage-bg: #05070b;
+  --slide-bg: #0d1420;
+  --panel: #131c2b;
+  --panel-2: #182335;
+  --line: #24324a;
+  --text: #e8edf5;
+  --muted: #8a97ab;
+  --amber: #ffb020;
+  --red: #ff4d4f;
+  --green: #3ddc97;
+  --cyan: #53d1ff;
+  --font-body: 'IBM Plex Sans JP', sans-serif;
+  --font-mono: 'IBM Plex Mono', monospace;
+  --ease: cubic-bezier(.16, 1, .3, 1);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+/* === FIXED STAGE (viewport-base.css をそのまま) === */
+/* ===========================================
+   FIXED 16:9 STAGE: MANDATORY BASE STYLES
+   Include this ENTIRE file in every presentation.
+   Slides are authored at 1920×1080 and scaled as a whole.
+   =========================================== */
+
+/* 1. Lock the browser viewport */
+html,
+body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+
+/* 2. Full-window deck viewport */
+.deck-viewport {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+
+/* 3. Fixed 16:9 design canvas.
+   JavaScript sets transform: translate(...) scale(...). */
+.deck-stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    transform-origin: 0 0;
+    background: var(--slide-bg, #fff);
+}
+
+/* 4. Slides stack inside the fixed stage.
+   Content must be laid out at 1920×1080, not reflowed per device. */
+.slide {
+    position: absolute;
+    inset: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    display: block;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    background: var(--slide-bg, #fff);
+}
+
+.slide.active,
+.slide.visible {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 1;
+}
+
+/* 5. Keep media inside authored slide bounds */
+img,
+video,
+canvas,
+svg {
+    max-width: 100%;
+    max-height: 100%;
+}
+
+/* 6. Presentation chrome stays outside the slide design system */
+.deck-controls {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    z-index: 1000;
+}
+
+/* 7. Print one fixed-size slide per page */
+@media print {
+    html,
+    body {
+        width: 1920px;
+        height: auto;
+        overflow: visible;
+        background: #fff;
+    }
+
+    .deck-viewport {
+        position: static;
+        overflow: visible;
+        background: #fff;
+    }
+
+    .deck-stage {
+        position: static;
+        width: auto;
+        height: auto;
+        transform: none !important;
+        background: none;
+    }
+
+    .slide {
+        position: relative;
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        width: 1920px;
+        height: 1080px;
+        break-after: page;
+        page-break-after: always;
+    }
+
+    .slide:last-child {
+        break-after: auto;
+        page-break-after: auto;
+    }
+
+    .deck-controls {
+        display: none !important;
+    }
+}
+
+/* 8. Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.2s !important;
+    }
+}
+
+
+/* === SLIDE BASE === */
+.slide {
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 38px;
+  line-height: 1.55;
+  background:
+    radial-gradient(1200px 700px at 88% 12%, rgba(83, 209, 255, .08), transparent 60%),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, .022) 0 1px, transparent 1px 6px),
+    var(--slide-bg);
+}
+.slide .chrome { position: absolute; left: 0; top: 0; width: 100%; height: 8px; background: var(--amber); }
+.slide h2 {
+  position: absolute; left: 120px; right: 220px; top: 84px;
+  font-size: 58px; line-height: 1.3; font-weight: 700; letter-spacing: .01em;
+  padding-left: 28px; border-left: 10px solid var(--amber);
+}
+.slide .dots { position: absolute; right: 120px; top: 112px; display: flex; gap: 12px; }
+.slide .dots i { width: 18px; height: 18px; border: 3px solid var(--muted); border-radius: 50%; }
+.slide .dots i.on { background: var(--amber); border-color: var(--amber); }
+.slide .body { position: absolute; left: 120px; right: 120px; top: 270px; bottom: 110px; display: flex; flex-direction: column; gap: 32px; }
+.slide .pgn { position: absolute; right: 120px; bottom: 44px; font: 600 22px/1 var(--font-mono); color: var(--muted); letter-spacing: .1em; }
+.slide aside.notes { display: none; }
+.slide strong { color: var(--amber); font-weight: 700; }
+.slide code { font-family: var(--font-mono); font-size: .86em; background: rgba(83, 209, 255, .12); color: var(--cyan); padding: 0 .3em; border-radius: 4px; }
+.slide .url { font-family: var(--font-mono); word-break: break-all; }
+.slide p.lead { font-size: 40px; }
+.slide p.src { font-size: 21px; line-height: 1.5; color: var(--muted); font-family: var(--font-body); }
+.slide p.src + p.src { margin-top: -26px; }
+.slide ul, .slide ol { list-style: none; }
+
+/* === ANIMATION: 現れる順をずらす === */
+.reveal { opacity: 0; transform: translateY(26px); transition: opacity .7s var(--ease), transform .7s var(--ease); }
+.slide.visible .reveal { opacity: 1; transform: none; }
+.slide.visible .body > :nth-child(2), .slide.visible li:nth-child(2), .slide.visible tr:nth-child(2) { transition-delay: .12s; }
+.slide.visible .body > :nth-child(3), .slide.visible li:nth-child(3), .slide.visible tr:nth-child(3) { transition-delay: .24s; }
+.slide.visible .body > :nth-child(4), .slide.visible li:nth-child(4), .slide.visible tr:nth-child(4) { transition-delay: .36s; }
+
+/* === LAYOUT: title（表紙） === */
+.l-title .chrome { height: 32px; background: repeating-linear-gradient(-45deg, var(--amber) 0 30px, #111 30px 60px); }
+.l-title h1 { position: absolute; left: 120px; top: 250px; font-size: 140px; line-height: 1.15; font-weight: 700; }
+.l-title h1::before { content: ""; display: block; width: 26px; height: 64px; background: var(--cyan); margin-bottom: 40px; animation: blink 1.1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.l-title .body { top: 690px; gap: 48px; }
+.l-title p.lead:first-child { font-size: 48px; font-weight: 500; }
+.l-title p.lead:last-child { align-self: flex-start; font-size: 36px; font-weight: 700; background: var(--panel); border: 2px solid var(--line); border-left: 10px solid var(--amber); padding: 22px 36px; }
+
+/* === LAYOUT: cards（番号つきの大きなカード） === */
+.cards { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 32px; counter-reset: item; height: 100%; }
+.cards { height: auto; align-self: stretch; }
+.cards li { counter-increment: item; background: var(--panel); border: 2px solid var(--line); border-top: 10px solid var(--amber); padding: 40px 44px 48px; font-size: 48px; line-height: 1.5; font-weight: 700; display: flex; flex-direction: column; gap: 24px; }
+.cards li::before { content: counter(item, decimal-leading-zero); font: 600 40px/1 var(--font-mono); color: var(--amber); }
+ul.cards li::before { content: "▶"; font-size: 36px; color: var(--cyan); }
+.l-cards .body { justify-content: center; }
+.l-cards .body > p.lead { font-size: 34px; color: var(--muted); }
+
+/* === LAYOUT: tiles（表を 2×2 のタイルにする） === */
+table.tiles { width: 100%; height: 100%; border-collapse: separate; border-spacing: 0; display: flex; flex-direction: column; gap: 20px; }
+table.tiles thead tr { display: flex; gap: 12px; font: 600 24px/1 var(--font-mono); color: var(--muted); letter-spacing: .1em; }
+table.tiles thead th:first-child::after { content: " ／"; }
+table.tiles thead th { font-weight: 600; }
+table.tiles tbody { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 28px; flex: 1; }
+table.tiles tbody tr { display: flex; flex-direction: column; gap: 16px; background: var(--panel); border: 2px solid var(--line); border-left: 10px solid var(--cyan); padding: 28px 40px; }
+table.tiles td:first-child { font-size: 42px; font-weight: 700; color: var(--cyan); }
+table.tiles td:last-child { font-size: 31px; line-height: 1.5; }
+
+/* === LAYOUT: table（行の表） === */
+table.table { width: 100%; border-collapse: collapse; font-size: 36px; }
+table.table th { text-align: left; font: 600 26px/1.3 var(--font-mono); color: var(--amber); letter-spacing: .06em; padding: 0 28px 18px; border-bottom: 3px solid var(--amber); }
+table.table td { padding: 20px 28px; border-bottom: 2px solid var(--line); vertical-align: top; }
+table.table tbody tr:nth-child(odd) { background: rgba(255, 255, 255, .025); }
+table.table td:first-child { font-weight: 700; white-space: nowrap; }
+.l-table .body > p.lead:first-child { font-size: 34px; color: var(--muted); }
+.l-table .body > p.lead:not(:first-child) { background: var(--panel); border-left: 10px solid var(--amber); padding: 20px 32px; font-size: 38px; }
+
+/* === LAYOUT: columns（表の行を縦の列にする） === */
+table.columns { width: 100%; flex: 1; display: flex; flex-direction: column; gap: 20px; }
+table.columns thead tr { display: flex; gap: 12px; font: 600 24px/1 var(--font-mono); color: var(--muted); letter-spacing: .1em; }
+table.columns thead th + th::before { content: "／ "; }
+table.columns thead th { font-weight: 600; }
+table.columns tbody { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; flex: 1; }
+table.columns tbody tr { display: flex; flex-direction: column; gap: 22px; background: var(--panel); border: 2px solid var(--line); padding: 40px; position: relative; }
+table.columns tbody tr::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 10px; background: var(--red); }
+table.columns td:nth-child(1) { align-self: flex-start; font: 600 26px/1 var(--font-mono); background: var(--red); color: var(--slide-bg); padding: 10px 16px; }
+table.columns td:nth-child(2) { font-size: 52px; font-weight: 700; line-height: 1.25; }
+table.columns td:nth-child(3) { font-size: 32px; color: #c9d2df; }
+.l-columns .body > p.lead { font-size: 32px; color: var(--muted); }
+
+/* === LAYOUT: concept（考え方を 3 段で） === */
+ul.concept { display: flex; flex-direction: column; gap: 22px; height: 100%; justify-content: center; counter-reset: item; }
+ul.concept li { counter-increment: item; display: grid; grid-template-columns: 120px 1fr; align-items: center; gap: 32px; font-size: 36px; padding: 22px 36px; background: var(--panel); border: 2px solid var(--line); }
+ul.concept li::before { content: counter(item, decimal-leading-zero); font: 600 64px/1 var(--font-mono); color: var(--cyan); }
+ul.concept li:last-child { border-color: var(--amber); background: var(--panel-2); }
+
+/* === LAYOUT: flow（攻撃の流れ：矢印でつなぐ） === */
+ol.flow { display: flex; gap: 0; height: 100%; align-items: stretch; }
+ol.flow li { counter-increment: item; flex: 1; background: var(--panel); border: 2px solid var(--line); border-top: 10px solid var(--line); padding: 96px 44px 44px; font-size: 44px; line-height: 1.5; font-weight: 500; position: relative; display: flex; align-items: center; }
+ol.flow li::before { content: counter(item); position: absolute; top: 28px; left: 44px; font: 600 44px/1 var(--font-mono); color: var(--muted); }
+ol.flow li + li { margin-left: 90px; }
+ol.flow li + li::after { content: ""; position: absolute; left: -76px; top: 50%; width: 0; height: 0; border-top: 30px solid transparent; border-bottom: 30px solid transparent; border-left: 42px solid var(--amber); transform: translateY(-50%); }
+ol.flow li + li::before { }
+ol.flow li:last-child { border-top-color: var(--red); background: linear-gradient(180deg, rgba(255, 77, 79, .16), var(--panel)); font-weight: 700; }
+ol.flow li:last-child::before { color: var(--red); }
+
+/* === LAYOUT: case（事例：勧告のカード） === */
+.l-case .body { justify-content: center; }
+.l-case p.lead { font-size: 44px; background: var(--panel); border: 2px solid var(--line); border-left: 14px solid var(--red); padding: 56px 60px; position: relative; }
+.l-case p.lead .meta { display: inline-block; font-size: 34px; color: #c9d2df; margin-bottom: 20px; }
+.l-case p.lead .key { display: inline-block; font-size: 50px; line-height: 1.5; font-weight: 700; }
+.l-case p.lead strong:first-child { color: var(--red); }
+.l-case p.lead { line-height: 1.7; }
+.l-case p.src { padding-left: 14px; }
+
+/* === LAYOUT: code（対策：NG と OK のコード） === */
+.l-code p.lead:first-child { font-size: 46px; font-weight: 500; }
+.l-code p.lead:last-child:not(:first-child) { font-size: 32px; color: #c9d2df; border-left: 6px solid var(--cyan); padding-left: 24px; }
+pre.code { font: 500 34px/1.7 var(--font-mono); background: #070b12; border: 2px solid var(--line); padding: 40px 48px; white-space: pre-wrap; display: flex; flex-direction: column; }
+pre.code .ln { display: block; padding-left: 24px; border-left: 8px solid transparent; }
+pre.code .ln.ng { border-left-color: var(--red); background: rgba(255, 77, 79, .08); }
+pre.code .ln.ok { border-left-color: var(--green); background: rgba(61, 220, 151, .08); }
+pre.code .ln.c.ng { color: var(--red); margin-top: 0; }
+pre.code .ln.c.ok { color: var(--green); margin-top: 18px; }
+
+/* === LAYOUT: list（対策：3 枚の盾） === */
+.l-list .body > p.lead { font-size: 44px; }
+ul.list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; flex: 1; }
+ul.list li { background: var(--panel); border: 2px solid var(--line); border-bottom: 10px solid var(--green); padding: 120px 40px 40px; font-size: 36px; position: relative; }
+ul.list li::before { content: "✓"; position: absolute; top: 32px; left: 40px; width: 64px; height: 64px; display: grid; place-items: center; font-size: 40px; font-weight: 700; color: var(--slide-bg); background: var(--green); border-radius: 50%; }
+
+/* === LAYOUT: definition（用語の定義を大きく） === */
+.l-definition .body { justify-content: center; gap: 40px; }
+.l-definition p.lead { font-size: 50px; line-height: 1.6; padding: 56px 64px; background: linear-gradient(90deg, var(--panel), transparent); border-left: 14px solid var(--cyan); }
+.l-definition p.lead .term { display: block; margin-bottom: 12px; }
+.l-definition p.lead .term strong { font-size: 96px; line-height: 1.2; color: var(--cyan); }
+.l-definition p.lead .term { font-size: 96px; line-height: 1.2; color: var(--cyan); font-weight: 700; }
+.l-definition p.lead + p.lead { font-size: 40px; background: none; border-left-color: var(--line); padding: 8px 64px; }
+
+/* === LAYOUT: premise（用語は小さく、前提の文を主役にする） === */
+.l-premise .body { justify-content: center; gap: 56px; }
+.l-premise p.lead:first-child { align-self: flex-start; font-size: 32px; color: #c9d2df; background: var(--panel); border: 2px solid var(--line); border-left: 8px solid var(--cyan); padding: 18px 32px; }
+.l-premise p.lead:first-child strong { color: var(--cyan); }
+.l-premise p.lead:last-child { font-size: 56px; line-height: 1.6; font-weight: 700; padding-left: 40px; border-left: 14px solid var(--amber); }
+.l-premise p.lead:last-child mark { font-weight: 700; }
+
+/* === LAYOUT: statement（問いかけを大きく） === */
+.l-statement .body { justify-content: center; align-items: center; }
+.l-statement p.lead { font-size: 68px; line-height: 1.55; font-weight: 700; text-align: center; max-width: 1500px; position: relative; padding: 60px 0; }
+.l-statement p.lead::before, .l-statement p.lead::after { content: ""; position: absolute; left: 50%; width: 160px; height: 10px; background: var(--amber); transform: translateX(-50%); }
+.l-statement p.lead::before { top: 0; } .l-statement p.lead::after { bottom: 0; }
+
+/* === LAYOUT: reason（理由：大きな番号と根拠） === */
+.l-reason .body { left: 520px; justify-content: center; gap: 28px; }
+.l-reason::after { content: attr(data-n); position: absolute; left: 110px; top: 300px; font: 600 520px/1 var(--font-mono); color: transparent; -webkit-text-stroke: 6px var(--amber); opacity: .9; }
+ul.reason { display: flex; flex-direction: column; gap: 22px; }
+ul.reason li { font-size: 37px; padding: 22px 32px; background: var(--panel); border-left: 8px solid var(--amber); }
+.l-reason p.lead { font-size: 32px; color: #c9d2df; }
+
+/* === LAYOUT: compare（予告する／しない を並べる） === */
+ul.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; flex: 1; }
+ul.compare li { font-size: 40px; padding: 56px 48px; background: var(--panel); border: 2px solid var(--line); border-top: 12px solid var(--green); display: flex; align-items: center; }
+ul.compare li { position: relative; padding-top: 140px; }
+ul.compare li::before { content: "✓"; position: absolute; top: 40px; left: 48px; width: 72px; height: 72px; display: grid; place-items: center; font-size: 44px; font-weight: 700; color: var(--slide-bg); background: var(--green); border-radius: 50%; }
+ul.compare li:last-child::before { content: "✕"; background: var(--red); }
+ul.compare li:last-child { border-top-color: var(--red); background: linear-gradient(180deg, rgba(255, 77, 79, .10), var(--panel)); }
+
+/* === LAYOUT: timeline（日付の流れ） === */
+.l-timeline .body > p.lead:first-child { font-size: 44px; }
+ul.timeline { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; position: relative; padding-top: 56px; }
+ul.timeline::before { content: ""; position: absolute; left: 0; right: 0; top: 18px; height: 6px; background: linear-gradient(90deg, var(--amber), var(--red)); }
+ul.timeline li { font-size: 34px; position: relative; background: var(--panel); padding: 36px 40px; border: 2px solid var(--line); }
+ul.timeline li::before { content: ""; position: absolute; left: 40px; top: -60px; width: 34px; height: 34px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 0 10px rgba(255, 176, 32, .2); }
+ul.timeline { grid-template-columns: 1.35fr 1fr; }
+ul.timeline li:first-child { font-size: 38px; border-color: var(--amber); }
+ul.timeline li:last-child { font-size: 30px; color: #c9d2df; }
+.slide mark { background: none; color: var(--amber); font-weight: 700; border-bottom: 4px solid var(--amber); }
+ul.timeline li:last-child::before { background: var(--red); box-shadow: 0 0 0 10px rgba(255, 77, 79, .2); }
+
+/* === LAYOUT: scale（深刻度の物差し） === */
+.l-scale .body > p.lead:first-child { font-size: 42px; }
+.l-scale .body > p.lead:first-child::after { content: ""; display: block; height: 26px; margin-top: 30px; background: linear-gradient(90deg, #6aa9ff 0 25%, #ffd04d 25% 50%, #ff8a3d 50% 75%, var(--red) 75%); }
+ul.scale { display: flex; flex-direction: column; gap: 26px; }
+ul.scale li { font-size: 37px; padding: 26px 36px; background: var(--panel); border: 2px solid var(--line); }
+
+/* === LAYOUT: record（CVE レコード風の表） === */
+.l-record .body > p.lead:first-child { font-size: 34px; color: var(--muted); }
+table.record { width: 100%; border-collapse: collapse; font-size: 36px; background: #070b12; border: 2px solid var(--line); }
+table.record thead th { text-align: left; font: 600 24px/1 var(--font-mono); color: var(--muted); padding: 24px 36px; border-bottom: 2px solid var(--line); letter-spacing: .08em; }
+table.record td { padding: 30px 36px; border-bottom: 2px dashed var(--line); }
+table.record td:first-child { width: 360px; font-family: var(--font-mono); font-weight: 600; color: var(--cyan); }
+
+/* === LAYOUT: mission（演習の案内） === */
+.l-mission .body > p.lead:first-child { font-size: 40px; }
+ul.mission { display: flex; flex-direction: column; gap: 18px; }
+ul.mission li { font-size: 36px; padding: 18px 32px; background: #070b12; border: 2px solid var(--line); font-family: var(--font-body); }
+ul.mission li::before { content: "$ "; font-family: var(--font-mono); color: var(--green); font-weight: 600; }
+.l-mission .body > p.lead:last-child { font-size: 38px; border: 3px solid var(--red); background: rgba(255, 77, 79, .1); padding: 24px 36px; }
+.l-mission .body > p.lead:last-child strong { color: var(--red); }
+
+/* === LAYOUT: summary（まとめ：大きな 2 行） === */
+ul.summary { display: flex; flex-direction: column; gap: 40px; justify-content: center; height: 100%; }
+ul.summary li { font-size: 50px; font-weight: 500; padding: 48px 56px 48px 140px; background: var(--panel); border: 2px solid var(--line); position: relative; }
+ul.summary li::before { content: "✓"; position: absolute; left: 48px; top: 50%; transform: translateY(-50%); width: 64px; height: 64px; display: grid; place-items: center; background: var(--amber); color: var(--slide-bg); font-weight: 700; border-radius: 8px; }
+
+
+/* === LAYOUT: demo（攻撃の例：入力 → アプリの中 → 結果 を 1 段ずつ見せる） ===
+   段は → キー・スペースで 1 段ずつ出す（.shown が付いた段だけ見える）。 */
+.l-demo .body { gap: 0; justify-content: flex-start; top: 230px; bottom: 80px; }
+ol.demo { display: flex; flex-direction: column; gap: 44px; counter-reset: item; }
+ol.demo li { counter-increment: item; position: relative; display: grid; grid-template-columns: 112px 1fr; align-items: center; gap: 36px; padding: 24px 40px; background: var(--panel); border: 2px solid var(--line); font-size: 36px; line-height: 1.5;
+  opacity: 0; visibility: hidden; transform: translateX(-60px); transition: opacity .6s var(--ease), transform .6s var(--ease), visibility 0s linear .6s; }
+/* 共通の「現れる順をずらす」遅れは、例の段には使わない（キーを押したらすぐ動く） */
+.slide.visible ol.demo li:nth-child(n) { transition-delay: 0s; }
+ol.demo li.shown { opacity: 1; visibility: visible; transform: none; transition: opacity .6s var(--ease), transform .6s var(--ease), visibility 0s; }
+ol.demo li::before { content: ""; width: 112px; height: 112px; border-radius: 50%; display: grid; place-items: center; font-size: 56px; }
+ol.demo li:nth-child(1)::before { content: ">_"; font: 600 44px/1 var(--font-mono); background: rgba(255, 77, 79, .16); color: var(--red); border: 4px solid var(--red); }
+ol.demo li:nth-child(2)::before { content: "{ }"; font: 600 40px/1 var(--font-mono); background: rgba(83, 209, 255, .14); color: var(--cyan); border: 4px solid var(--cyan); }
+ol.demo li:nth-child(3)::before { content: "!"; font: 700 64px/1 var(--font-mono); background: var(--red); color: var(--slide-bg); border: 4px solid var(--red); }
+ol.demo li:nth-child(1) { border-left: 10px solid var(--red); }
+ol.demo li:nth-child(2) { border-left: 10px solid var(--cyan); }
+ol.demo li:nth-child(3) { border-left: 10px solid var(--red); background: linear-gradient(90deg, rgba(255, 77, 79, .20), var(--panel)); font-weight: 700; }
+ol.demo li.shown:nth-child(3) { animation: alarm .9s var(--ease) .2s 1; }
+@keyframes alarm { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 77, 79, 0); } 30% { box-shadow: 0 0 0 18px rgba(255, 77, 79, .35); } }
+/* 段と段のあいだの下向きの矢印（次の段が出ると伸びる） */
+ol.demo li + li::after { content: ""; position: absolute; left: 92px; top: -40px; width: 6px; height: 36px; background: var(--amber); transform-origin: top; transform: scaleY(0); transition: transform .4s var(--ease) .15s; }
+ol.demo li.shown + li.shown::after, ol.demo li + li.shown::after { transform: scaleY(1); }
+ol.demo .term { display: block; font: 600 24px/1.2 var(--font-mono); letter-spacing: .06em; color: var(--muted); margin-bottom: 8px; }
+ol.demo .term strong { color: var(--muted); font-weight: 600; }
+ol.demo li:nth-child(3) .term strong, ol.demo li:nth-child(3) .term { color: var(--red); }
+ol.demo code { white-space: nowrap; font-size: .9em; background: #070b12; border: 2px solid var(--line); padding: 2px 12px; border-radius: 6px; }
+/* 攻撃者が混ぜた部分：赤く光らせ、段が出たときに 1 回点滅させる */
+mark.inj { background: rgba(255, 77, 79, .22); color: #ff8587; font-weight: 600; padding: 0 4px; border-radius: 4px; border-bottom: 3px solid var(--red); }
+ol.demo li.shown mark.inj { animation: inj 1.2s var(--ease) .3s 2; }
+@keyframes inj { 50% { background: rgba(255, 77, 79, .55); color: #fff; } }
+@media (prefers-reduced-motion: reduce) {
+  ol.demo li, ol.demo li.shown, ol.demo li + li::after { transition: none !important; transform: none !important; }
+  ol.demo li.shown mark.inj, ol.demo li.shown:nth-child(3) { animation: none !important; }
+}
+@media print {
+  ol.demo li { opacity: 1 !important; visibility: visible !important; transform: none !important; }
+  ol.demo li + li::after { transform: none !important; }
+}
+
+/* ===========================================
+   CHROME OUTSIDE THE STAGE: 進み具合・発表者ノート
+   =========================================== */
+.progress { position: fixed; left: 0; bottom: 0; height: 4px; background: var(--amber); z-index: 1001; transition: width .3s; }
+.notes-panel {
+  position: fixed; left: 0; right: 0; bottom: 0; height: 38vh; z-index: 1002;
+  background: rgba(5, 7, 11, .96); color: #e8edf5; border-top: 3px solid var(--amber);
+  font: 18px/1.8 'IBM Plex Sans JP', sans-serif; padding: 16px 28px; overflow-y: auto;
+  transform: translateY(100%); transition: transform .3s var(--ease);
+}
+.notes-panel.open { transform: none; }
+.notes-panel header { display: flex; justify-content: space-between; font: 600 14px/1 'IBM Plex Mono', monospace; color: #8a97ab; margin-bottom: 10px; letter-spacing: .08em; }
+.notes-panel p { margin-bottom: .6em; }
+.help { position: fixed; right: 14px; top: 10px; z-index: 1001; font: 500 12px/1 'IBM Plex Mono', monospace; color: #8a97ab; opacity: .5; }
+
+/* 発表者モード（P キーで開く別ウィンドウ）：左にスライド、右にノート */
+body.presenter .deck-viewport { right: 42%; }
+body.presenter .notes-panel { left: 58%; top: 0; height: 100vh; transform: none; border-top: 0; border-left: 3px solid var(--amber); font-size: 22px; }
+body.presenter .help { display: none; }
+/* 印刷・PDF：1 ページに 1 枚、16:9 の大きさで、動きのある要素はすべて出した状態にする */
+@page { size: 1920px 1080px; margin: 0; }
+@media print {
+  .notes-panel, .progress, .help { display: none !important; }
+  .reveal { opacity: 1 !important; transform: none !important; transition: none !important; }
+  html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+<div class="deck-viewport" id="deckViewport">
+<main class="deck-stage" id="deckStage">
+<section class="slide l-title" data-src="1" data-part="0">
+<div class="chrome" aria-hidden="true"></div>
+<h1 class="reveal">エンジニアのための<br>セキュリティ入門</h1>
+<div class="body">
+<p class="lead reveal">コードを書く人が知っておきたい攻撃と対策</p>
+<p class="lead reveal">講義 60 分 ＋ 演習（時間の制限なし）</p>
+</div>
+<span class="pgn" aria-hidden="true">01 / 54</span>
+<aside class="notes"><p>みなさん、こんにちは。今日は「エンジニアのためのセキュリティ入門」です。</p><p>前半の講義は 60 分で、攻撃の仕組みと、コードでできる対策を話します。後半の演習は時間を決めていないので、自分のペースで手を動かしてください。</p><p>今日の対象は、コードは書けるけれど、セキュリティはちゃんと学んだことがない、という人です。専門用語は出てくるたびに説明するので、安心して聞いてください。</p></aside>
+</section>
+<section class="slide l-cards" data-src="2" data-part="0">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal">今日のゴール</h2>
+<div class="body">
+<ol class="cards" start="1" style="counter-reset: item 0"><li class="reveal"><span class="t">攻撃の入り口は「自分のコード」にある、と実感する</span></li><li class="reveal"><span class="t">近年よく起きている攻撃の手口を具体的にイメージできる</span></li><li class="reveal"><span class="t">研修のあとも自分で情報を追い続けられるようになる</span></li></ol>
+</div>
+<span class="pgn" aria-hidden="true">02 / 54</span>
+<aside class="notes"><p>今日のゴールは 3 つです。</p><p>1 つ目は、攻撃は遠い世界の話ではなく、自分が書いたコードが攻撃の入り口になるのだと実感することです。</p><p>2 つ目は、最近よく起きている攻撃が、どんな流れで起きるのかを具体的にイメージできるようになることです。</p><p>3 つ目は、研修のあとも自分で情報を追い続けられるようになることです。攻撃の手口は毎月のように変わるので、今日覚えたことだけではすぐに古くなります。最後に、情報の追い方も紹介します。</p></aside>
+</section>
+<section class="slide l-tiles" data-src="3" data-part="0">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal">まず言葉をそろえる</h2>
+<div class="body">
+<table class="tiles"><thead><tr><th>言葉</th><th>意味</th></tr></thead><tbody><tr class="reveal"><td>脆弱性（ぜいじゃくせい）</td><td>ソフトウェアの弱点。攻撃者に悪用されると、本来できないはずのことができてしまう欠陥</td></tr><tr class="reveal"><td>攻撃者</td><td>脆弱性を悪用して、情報を盗んだりシステムを壊したりする人</td></tr><tr class="reveal"><td>CVE</td><td>世界中で見つかった脆弱性に付けられる通し番号（例：CVE-2023-34362）</td></tr><tr class="reveal"><td>悪用が確認された脆弱性</td><td>実際の攻撃で使われたと確認された脆弱性。米国の政府機関 CISA が一覧（KEV カタログ）を公開している</td></tr></tbody></table>
+</div>
+<span class="pgn" aria-hidden="true">03 / 54</span>
+<aside class="notes"><p>最初に、今日何度も出てくる言葉をそろえておきます。</p><p>「脆弱性」は、ソフトウェアの弱点のことです。バグの一種ですが、ただ動かないだけのバグと違って、攻撃者に悪用されると、本来できないはずのこと、たとえば他人のデータを見る、といったことができてしまうものを言います。</p><p>「攻撃者」は、その脆弱性を悪用して、情報を盗んだり、システムを止めたりする人です。</p><p>「CVE」は、世界中で見つかった脆弱性に付けられる通し番号です。「CVE ハイフン 年 ハイフン 番号」という形で、ニュースや注意喚起で必ずこの番号が出てきます。</p><p>最後に「悪用が確認された脆弱性」。米国の政府機関の CISA、サイバーセキュリティを担当する機関ですが、ここが「実際の攻撃で使われた脆弱性」の一覧を公開していて、KEV カタログと呼ばれています。今日紹介する事例の多くは、この一覧に載っているものです。</p></aside>
+</section>
+<section class="slide l-table" data-src="4" data-part="0">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal">今日扱う攻撃 1：古典的な基礎の攻撃</h2>
+<div class="body">
+<p class="lead reveal">Web アプリを作る人なら必ず知っておきたい 4 つ</p>
+<table class="table"><thead><tr><th>攻撃</th><th>ひとことで</th></tr></thead><tbody><tr class="reveal"><td>XSS</td><td>ページに攻撃者の JavaScript を埋め込ませる</td></tr><tr class="reveal"><td>SQL インジェクション</td><td>データベースへの命令を書き換えさせる</td></tr><tr class="reveal"><td>CSRF</td><td>ログイン中の本人になりすましてリクエストを送らせる</td></tr><tr class="reveal"><td>OS コマンドインジェクション</td><td>サーバーで別のコマンドを実行させる</td></tr></tbody></table>
+</div>
+<span class="pgn" aria-hidden="true">04 / 54</span>
+<aside class="notes"><p>今日扱う攻撃は 2 つのグループに分けています。</p><p>1 つ目は、古典的な基礎の攻撃です。XSS はページに攻撃者の JavaScript を埋め込ませる攻撃、SQL インジェクションはデータベースへの命令を書き換えさせる攻撃、CSRF はログイン中の本人になりすましてリクエストを送らせる攻撃、OS コマンドインジェクションはサーバーで別のコマンドを実行させる攻撃です。くわしくはこのあと 1 つずつ説明します。この 4 つは 20 年以上前から知られているのに、今でも実際の事故の原因になっています。Web アプリを作る人なら、必ず知っておいてほしいものです。</p></aside>
+</section>
+<section class="slide l-columns" data-src="5" data-part="0">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal">今日扱う攻撃 2：近年多い攻撃</h2>
+<div class="body">
+<p class="lead reveal">IPA「情報セキュリティ 10 大脅威 2026」（2026 年 1 月 29 日公開）から</p>
+<table class="columns"><thead><tr><th>10 大脅威での位置</th><th>攻撃</th><th>ひとことで</th></tr></thead><tbody><tr class="reveal"><td>組織編 1 位</td><td>ランサム攻撃</td><td>データを暗号化して身代金を要求するマルウェア（ランサムウェア）による攻撃</td></tr><tr class="reveal"><td>組織編 2 位</td><td>サプライチェーン攻撃</td><td>使っているライブラリや委託先を経由した攻撃</td></tr><tr class="reveal"><td>個人編</td><td>不正ログイン</td><td>盗んだパスワードなどで本人になりすます</td></tr></tbody></table>
+</div>
+<span class="pgn" aria-hidden="true">05 / 54</span>
+<aside class="notes"><p>2 つ目は、近年多い攻撃です。こちらは IPA、情報処理推進機構という国の機関が、毎年発表している「情報セキュリティ 10 大脅威」の 2026 年版から選びました。2026 年 1 月 29 日に公開されたものです。組織編の 1 位がランサム攻撃、2 位がサプライチェーンや委託先を狙った攻撃です。ランサム攻撃は、データを暗号化して使えなくし、元に戻す代わりに身代金を要求するランサムウェアというマルウェア、つまり悪意のあるソフトウェアを使った攻撃です。サプライチェーン攻撃は、自分たちが使っているライブラリや、仕事を委託している会社を経由して入り込む攻撃です。もう 1 つ、個人編に入っている「インターネット上のサービスへの不正ログイン」も扱います。これは盗まれたパスワードで本人になりすます攻撃で、会社のシステムでも大きな事故につながっています。</p></aside>
+</section>
+<section class="slide l-concept" data-src="6" data-part="0">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal">攻撃の共通点：「データ」が「命令」として扱われる</h2>
+<div class="body">
+<ul class="concept"><li class="reveal"><span class="t">アプリはユーザーの入力（データ）を受け取って、SQL・HTML・シェルのコマンドなどを組み立てる</span></li><li class="reveal"><span class="t">入力をそのまま文字列としてつなげると、入力の一部が命令として解釈されることがある</span></li><li class="reveal"><span class="t">これを <strong>インジェクション</strong>（注入）と呼ぶ。XSS・SQL インジェクション・OS コマンドインジェクションは、どれもこの仲間</span></li></ul>
+</div>
+<span class="pgn" aria-hidden="true">06 / 54</span>
+<aside class="notes"><p>古典的な攻撃のうち 3 つには、共通点があります。</p><p>アプリは、ユーザーが入力したデータを受け取って、それを使って SQL 文や HTML、シェルのコマンドなどを組み立てます。シェルというのは、ターミナルでコマンドを受け付けて実行するプログラムのことです。</p><p>このとき、入力をそのまま文字列としてつなげてしまうと、入力の一部が「ただのデータ」ではなく「命令」として解釈されてしまうことがあります。これをインジェクション、日本語で「注入」と呼びます。</p><p>XSS、SQL インジェクション、OS コマンドインジェクションは、注入される先が HTML なのか、SQL なのか、シェルなのかが違うだけで、どれもこの仲間です。対策も共通していて、「データと命令を混ぜない」ことです。このあと 1 つずつ見ていきます。</p></aside>
+</section>
+<section class="slide l-flow" data-src="7" data-part="0">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal">SQL インジェクション：攻撃の流れ</h2>
+<div class="body">
+<ol class="flow" start="1" style="counter-reset: item 0"><li class="reveal"><span class="t">ログイン画面などの入力が、サーバーの中で SQL 文に文字列としてつなげて組み込まれている</span></li><li class="reveal"><span class="t">攻撃者は SQL として意味を持つ記号を混ぜた文字列を入力する</span></li><li class="reveal"><span class="t">組み立てられた SQL 文の条件が書き換わり、パスワードの確認を飛ばしたり、ほかのテーブルのデータを読み出したりできてしまう</span></li></ol>
+</div>
+<span class="pgn" aria-hidden="true">07 / 54</span>
+<aside class="notes"><p>では SQL インジェクションです。SQL はみなさん書いたことがあると思います。</p><p>流れはこうです。ログイン画面に入力されたメールアドレスなどが、サーバーの中で SQL 文に文字列としてつなげて組み込まれているとします。</p><p>攻撃者は、引用符のような、SQL の中で意味を持つ記号を混ぜた文字列を入力します。</p><p>すると、組み立てられた SQL 文の条件の部分が書き換わってしまいます。その結果、パスワードの確認を飛ばしてログインできたり、本来見えないはずのほかのテーブルのデータを読み出せたりします。</p><p>データベースには会員情報など大事なデータが入っていることが多いので、被害が大きくなりやすい攻撃です。</p></aside>
+</section>
+<section class="slide l-demo" data-src="8" data-part="0">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal">SQL インジェクション：例で見る</h2>
+<div class="body">
+<ol class="demo" start="1" style="counter-reset: item 0"><li class="reveal"><span class="t"><span class="term"><strong>攻撃者の入力</strong>：</span>ログイン画面（<code><span class="url">http://localhost:3000/login</span></code>）のメールアドレスの欄に <code><mark class="inj">' OR 1=1 --</mark></code> と入れる</span></li><li class="reveal"><span class="t"><span class="term"><strong>アプリの中で組み立てられる SQL</strong>：</span><code>SELECT * FROM users WHERE email = '<mark class="inj">' OR 1=1 --</mark>'</code></span></li><li class="reveal"><span class="t"><span class="term"><strong>結果</strong>：</span><code>1=1</code> はいつも正しいので、どの行も条件に合い、ほかの人も含めた全員のデータが返る</span></li></ol>
+</div>
+<span class="pgn" aria-hidden="true">08 / 54</span>
+<aside class="notes"><p>実際にどう動くのかを、例で見てみます。ここに出てくるのは、自分の PC の中で動かす架空のアプリです。</p><p>攻撃者は、ログイン画面のメールアドレスの欄に、メールアドレスの代わりに「シングルクォート、OR 1=1、ハイフン 2 つ」という文字を入れます。</p><p>アプリの中では、この入力がそのまま SQL 文につなげられます。最初のシングルクォートで email の値が閉じられ、そのあとの「OR 1=1」が SQL の条件として読まれます。ハイフン 2 つから後ろはコメントになるので、残ったシングルクォートは無視されます。</p><p>1=1 はいつも正しいので、どの行も条件に合い、全員のデータが返ってしまいます。入力したのはデータのつもりの文字なのに、それが命令として動いたわけです。</p></aside>
+</section>
+<section class="slide l-case" data-src="9" data-part="0">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal">SQL インジェクション：事例と対策</h2><span class="dots" aria-hidden="true"><i class="on"></i><i class=""></i></span>
+<div class="body">
+<p class="lead reveal"><span class="meta"><strong>事例</strong>：MOVEit Transfer（ファイル転送の製品）CVE-2023-34362</span><br><span class="key">2023 年 5 月 27 日から、ランサムウェアの攻撃グループ CL0P が悪用。多くの組織からデータが盗まれた</span></p>
+<p class="src">出典：CISA AA23-158A <span class="url">https://www.cisa.gov/news-events/cybersecurity-advisories/aa23-158a</span></p>
+</div>
+<span class="pgn" aria-hidden="true">09 / 54</span>
+<aside class="notes"><p>実際の事例です。MOVEit Transfer という、会社どうしで大きなファイルをやりとりするための製品に、SQL インジェクションの脆弱性がありました。CISA の注意喚起によると、2023 年 5 月 27 日から、CL0P というランサムウェアの攻撃グループがこれを悪用し、多くの組織からデータが盗まれました。</p><p>対策は、プレースホルダを使うことです。プレースホルダとは、SQL 文の中に値を入れる場所だけを「はてな」などで書いておき、値はあとから別に渡す仕組みです。こうすると、入力された値はどんな記号を含んでいても、ただの値として扱われ、SQL の命令としては解釈されません。</p><p>いま使っている ORM やクエリビルダーも、ふつうに使えば内部でプレースホルダを使っています。気をつけるのは、生の SQL を書ける機能で、文字列をつなげてしまうときです。</p></aside>
+</section>
+<section class="slide l-code" data-src="9" data-part="1">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal" data-repeat>SQL インジェクション：事例と対策</h2><span class="dots" aria-hidden="true"><i class=""></i><i class="on"></i></span>
+<div class="body">
+<p class="lead reveal"><strong>対策</strong>：プレースホルダ（値を SQL とは別に渡す仕組み）を使う</p>
+<pre class="code reveal"><span class="ln c ng">// NG：入力をつなげて組み立てる</span>
+<span class="ln ng">db.query(&quot;SELECT * FROM users WHERE email = &#x27;&quot; + email + &quot;&#x27;&quot;);</span>
+<span class="ln c ok">// OK：プレースホルダを使う</span>
+<span class="ln ok">db.query(&quot;SELECT * FROM users WHERE email = ?&quot;, [email]);</span></pre>
+</div>
+<span class="pgn" aria-hidden="true">10 / 54</span>
+<aside class="notes" data-repeat><p>実際の事例です。MOVEit Transfer という、会社どうしで大きなファイルをやりとりするための製品に、SQL インジェクションの脆弱性がありました。CISA の注意喚起によると、2023 年 5 月 27 日から、CL0P というランサムウェアの攻撃グループがこれを悪用し、多くの組織からデータが盗まれました。</p><p>対策は、プレースホルダを使うことです。プレースホルダとは、SQL 文の中に値を入れる場所だけを「はてな」などで書いておき、値はあとから別に渡す仕組みです。こうすると、入力された値はどんな記号を含んでいても、ただの値として扱われ、SQL の命令としては解釈されません。</p><p>いま使っている ORM やクエリビルダーも、ふつうに使えば内部でプレースホルダを使っています。気をつけるのは、生の SQL を書ける機能で、文字列をつなげてしまうときです。</p></aside>
+</section>
+<section class="slide l-flow" data-src="10" data-part="0">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal">XSS（クロスサイトスクリプティング）：攻撃の流れ</h2><span class="dots" aria-hidden="true"><i class="on"></i><i class=""></i></span>
+<div class="body">
+<ol class="flow" start="1" style="counter-reset: item 0"><li class="reveal"><span class="t">掲示板の投稿や検索のキーワードなど、ユーザーの入力がそのままページに HTML として埋め込まれる</span></li><li class="reveal"><span class="t">攻撃者は HTML や JavaScript として意味を持つ文字列を入力する</span></li></ol>
+</div>
+<span class="pgn" aria-hidden="true">11 / 54</span>
+<aside class="notes"><p>次は XSS、クロスサイトスクリプティングです。</p><p>流れはこうです。掲示板の投稿や検索のキーワードなど、ユーザーが入力したものが、そのままページに HTML として埋め込まれているとします。</p><p>攻撃者は、HTML のタグや JavaScript として意味を持つ文字列を入力します。</p><p>すると、そのページを開いたほかのユーザーのブラウザの中で、攻撃者が仕込んだ JavaScript が動いてしまいます。</p><p>JavaScript はそのサイトのページの一部として動くので、ログイン状態を表す情報、たとえば Cookie を盗んだり、本人のふりをして操作したりできます。Cookie は、ブラウザがサイトごとに保存する小さなデータで、ログインしているかどうかの判定によく使われます。</p><p>SQL インジェクションがサーバーを狙うのに対して、XSS はそのサイトを使うほかのユーザーを狙う攻撃です。</p></aside>
+</section>
+<section class="slide l-flow" data-src="10" data-part="1">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal" data-repeat>XSS（クロスサイトスクリプティング）：攻撃の流れ</h2><span class="dots" aria-hidden="true"><i class=""></i><i class="on"></i></span>
+<div class="body">
+<ol class="flow" start="3" style="counter-reset: item 2"><li class="reveal"><span class="t">そのページを開いたほかのユーザーのブラウザで、攻撃者の JavaScript が動く</span></li><li class="reveal"><span class="t">ログイン状態を盗まれたり、勝手に操作されたりする</span></li></ol>
+</div>
+<span class="pgn" aria-hidden="true">12 / 54</span>
+<aside class="notes" data-repeat><p>次は XSS、クロスサイトスクリプティングです。</p><p>流れはこうです。掲示板の投稿や検索のキーワードなど、ユーザーが入力したものが、そのままページに HTML として埋め込まれているとします。</p><p>攻撃者は、HTML のタグや JavaScript として意味を持つ文字列を入力します。</p><p>すると、そのページを開いたほかのユーザーのブラウザの中で、攻撃者が仕込んだ JavaScript が動いてしまいます。</p><p>JavaScript はそのサイトのページの一部として動くので、ログイン状態を表す情報、たとえば Cookie を盗んだり、本人のふりをして操作したりできます。Cookie は、ブラウザがサイトごとに保存する小さなデータで、ログインしているかどうかの判定によく使われます。</p><p>SQL インジェクションがサーバーを狙うのに対して、XSS はそのサイトを使うほかのユーザーを狙う攻撃です。</p></aside>
+</section>
+<section class="slide l-demo" data-src="11" data-part="0">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal">XSS：例で見る</h2>
+<div class="body">
+<ol class="demo" start="1" style="counter-reset: item 0"><li class="reveal"><span class="t"><span class="term"><strong>攻撃者の入力</strong>：</span>掲示板（<code><span class="url">http://localhost:3000/board</span></code>）に <code><mark class="inj">&lt;script&gt;alert(document.cookie)&lt;/script&gt;</mark></code> と投稿する</span></li><li class="reveal"><span class="t"><span class="term"><strong>アプリの中で組み立てられる HTML</strong>：</span><code>&lt;p&gt;<mark class="inj">&lt;script&gt;alert(document.cookie)&lt;/script&gt;</mark>&lt;/p&gt;</code> がそのままページに入る</span></li><li class="reveal"><span class="t"><span class="term"><strong>結果</strong>：</span>投稿を開いたほかのユーザーのブラウザでスクリプトが動き、その人の Cookie が読まれる</span></li></ol>
+</div>
+<span class="pgn" aria-hidden="true">13 / 54</span>
+<aside class="notes"><p>XSS も例で見てみます。これも自分の PC の中で動かす架空の掲示板です。</p><p>攻撃者は、投稿の本文に script タグを書きます。ここでは、Cookie の中身を表示するだけの短いスクリプトです。</p><p>アプリが投稿をエスケープせずにそのまま HTML に埋め込むと、script タグはただの文字ではなく、ブラウザが実行するプログラムとしてページに入ります。</p><p>その結果、この投稿を開いたほかのユーザーのブラウザでスクリプトが動きます。ここでは表示するだけですが、本物の攻撃では、Cookie を攻撃者のサーバーに送ってログイン状態を盗みます。</p></aside>
+</section>
+<section class="slide l-case" data-src="12" data-part="0">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal">XSS：事例と対策</h2><span class="dots" aria-hidden="true"><i class="on"></i><i class=""></i></span>
+<div class="body">
+<p class="lead reveal"><span class="meta"><strong>事例</strong>：Roundcube Webmail（Web メールのソフト）CVE-2023-5631</span><br><span class="key">メールを開くだけで、攻撃者の JavaScript が動く XSS。悪用が確認され、2023 年 10 月 26 日に KEV カタログに追加</span></p>
+<p class="src">出典：CISA KEV <span class="url">https://www.cisa.gov/known-exploited-vulnerabilities-catalog</span></p>
+</div>
+<span class="pgn" aria-hidden="true">14 / 54</span>
+<aside class="notes"><p>事例です。Roundcube という、多くの組織で使われている Web メールのソフトに、XSS の脆弱性がありました。メールの中身に仕込まれた JavaScript が、メールを開いた人のブラウザで動いてしまうものです。CISA の KEV カタログによると、実際の悪用が確認され、2023 年 10 月 26 日に一覧に追加されました。メールを開くだけで被害にあうので、とても危険です。</p><p>対策は、入力を HTML ではなく「文字」として埋め込むことです。HTML で特別な意味を持つ記号を、意味を持たない形に置き換えることを「エスケープ」と言います。JavaScript なら innerHTML ではなく textContent を使うと、文字として扱われます。</p><p>React や Vue は、ふつうに書けば自動でエスケープしてくれます。ただし、React の dangerouslySetInnerHTML や、Vue の v-html のように、HTML を直接差し込む機能を使うと、自動のエスケープが行われなくなります。使うときは、本当に必要かを考えてください。</p></aside>
+</section>
+<section class="slide l-code" data-src="12" data-part="1">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal" data-repeat>XSS：事例と対策</h2><span class="dots" aria-hidden="true"><i class=""></i><i class="on"></i></span>
+<div class="body">
+<p class="lead reveal"><strong>対策</strong>：入力は「文字」として埋め込む（エスケープ）</p>
+<pre class="code reveal"><span class="ln c ng">// NG：HTML として埋め込む</span>
+<span class="ln ng">title.innerHTML = &quot;検索結果：&quot; + query;</span>
+<span class="ln c ok">// OK：文字として埋め込む</span>
+<span class="ln ok">title.textContent = &quot;検索結果：&quot; + query;</span></pre>
+<p class="lead reveal">React・Vue は自動でエスケープする。ただし <code>dangerouslySetInnerHTML</code>・<code>v-html</code> は例外</p>
+</div>
+<span class="pgn" aria-hidden="true">15 / 54</span>
+<aside class="notes" data-repeat><p>事例です。Roundcube という、多くの組織で使われている Web メールのソフトに、XSS の脆弱性がありました。メールの中身に仕込まれた JavaScript が、メールを開いた人のブラウザで動いてしまうものです。CISA の KEV カタログによると、実際の悪用が確認され、2023 年 10 月 26 日に一覧に追加されました。メールを開くだけで被害にあうので、とても危険です。</p><p>対策は、入力を HTML ではなく「文字」として埋め込むことです。HTML で特別な意味を持つ記号を、意味を持たない形に置き換えることを「エスケープ」と言います。JavaScript なら innerHTML ではなく textContent を使うと、文字として扱われます。</p><p>React や Vue は、ふつうに書けば自動でエスケープしてくれます。ただし、React の dangerouslySetInnerHTML や、Vue の v-html のように、HTML を直接差し込む機能を使うと、自動のエスケープが行われなくなります。使うときは、本当に必要かを考えてください。</p></aside>
+</section>
+<section class="slide l-flow" data-src="13" data-part="0">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal">CSRF（クロスサイトリクエストフォージェリ）：攻撃の流れ</h2><span class="dots" aria-hidden="true"><i class="on"></i><i class=""></i></span>
+<div class="body">
+<ol class="flow" start="1" style="counter-reset: item 0"><li class="reveal"><span class="t">ユーザーが、あるサイト A にログインしたまま、攻撃者が用意した別のサイトを開く</span></li><li class="reveal"><span class="t">攻撃者のサイトはユーザーのブラウザからサイト A へのリクエストを勝手に送らせる</span></li></ol>
+</div>
+<span class="pgn" aria-hidden="true">16 / 54</span>
+<aside class="notes"><p>次は CSRF、クロスサイトリクエストフォージェリです。日本語にすると「リクエストの偽造」です。</p><p>流れはこうです。ユーザーが、サイト A にログインしたまま、攻撃者が用意した別のサイトを開いたとします。</p><p>攻撃者のサイトには、サイト A へリクエストを送る仕掛けが埋め込まれていて、ユーザーのブラウザから、サイト A へのリクエストを勝手に送らせます。</p><p>ブラウザは、サイト A へのリクエストには、サイト A の Cookie を自動で付けて送ります。そのため、サイト A から見ると、ログインしている本人が操作したように見えてしまいます。</p><p>結果として、パスワードやメールアドレスの変更、送金などが、本人の知らないうちに実行されます。</p><p>XSS と名前が似ていますが、XSS は攻撃者のスクリプトを「サイトの中で」動かすのに対し、CSRF は「サイトの外から」本人のふりをしてリクエストを送らせる攻撃です。</p></aside>
+</section>
+<section class="slide l-flow" data-src="13" data-part="1">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal" data-repeat>CSRF（クロスサイトリクエストフォージェリ）：攻撃の流れ</h2><span class="dots" aria-hidden="true"><i class=""></i><i class="on"></i></span>
+<div class="body">
+<ol class="flow" start="3" style="counter-reset: item 2"><li class="reveal"><span class="t">ブラウザはサイト A の Cookie を自動で付けるので、サイト A は本人の操作だと思い込む</span></li><li class="reveal"><span class="t">設定の変更や送金などが、本人の知らないうちに実行される</span></li></ol>
+</div>
+<span class="pgn" aria-hidden="true">17 / 54</span>
+<aside class="notes" data-repeat><p>次は CSRF、クロスサイトリクエストフォージェリです。日本語にすると「リクエストの偽造」です。</p><p>流れはこうです。ユーザーが、サイト A にログインしたまま、攻撃者が用意した別のサイトを開いたとします。</p><p>攻撃者のサイトには、サイト A へリクエストを送る仕掛けが埋め込まれていて、ユーザーのブラウザから、サイト A へのリクエストを勝手に送らせます。</p><p>ブラウザは、サイト A へのリクエストには、サイト A の Cookie を自動で付けて送ります。そのため、サイト A から見ると、ログインしている本人が操作したように見えてしまいます。</p><p>結果として、パスワードやメールアドレスの変更、送金などが、本人の知らないうちに実行されます。</p><p>XSS と名前が似ていますが、XSS は攻撃者のスクリプトを「サイトの中で」動かすのに対し、CSRF は「サイトの外から」本人のふりをしてリクエストを送らせる攻撃です。</p></aside>
+</section>
+<section class="slide l-demo" data-src="14" data-part="0">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal">CSRF：例で見る</h2>
+<div class="body">
+<ol class="demo" start="1" style="counter-reset: item 0"><li class="reveal"><span class="t"><span class="term"><strong>攻撃者の用意するページ</strong>：</span><code><span class="url">http://attacker.example.com/</span></code> に、<code><span class="url">http://localhost:3000/settings/email</span></code> へ自動で送信されるフォームを置く</span></li><li class="reveal"><span class="t"><span class="term"><strong>アプリに届くリクエスト</strong>：</span><code>POST /settings/email</code>（<code><mark class="inj">email=attacker@example.com</mark></code>）。ブラウザがログイン中の Cookie を自動で付ける</span></li><li class="reveal"><span class="t"><span class="term"><strong>結果</strong>：</span>アプリは本人の操作だと思い込み、登録されたメールアドレスが攻撃者のものに変わる</span></li></ol>
+</div>
+<span class="pgn" aria-hidden="true">18 / 54</span>
+<aside class="notes"><p>CSRF の例です。ユーザーは、自分の PC で動かしている架空のアプリにログインしたまま、攻撃者のページを開いてしまったとします。</p><p>攻撃者のページには、開いただけでアプリにリクエストを送るフォームが仕込まれています。中身は「メールアドレスを攻撃者のものに変える」という操作です。</p><p>ブラウザは、このリクエストにもアプリの Cookie を自動で付けます。アプリから見ると、ログイン中の本人から届いた、いつもどおりのリクエストに見えます。</p><p>その結果、メールアドレスが攻撃者のものに変わります。このあと「パスワードを忘れた」から再設定すれば、攻撃者がアカウントを乗っ取れてしまいます。</p></aside>
+</section>
+<section class="slide l-case" data-src="15" data-part="0">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal">CSRF：事例と対策</h2><span class="dots" aria-hidden="true"><i class="on"></i><i class=""></i></span>
+<div class="body">
+<p class="lead reveal"><span class="meta"><strong>事例</strong>：PaperCut NG/MF（印刷を管理するソフト）CVE-2023-2533</span><br><span class="key">条件がそろうと、セキュリティの設定を変えられたり、任意のコードを実行されたりする CSRF。悪用が確認され、2025 年 7 月 28 日に KEV カタログに追加</span></p>
+<p class="src">出典：CISA KEV <span class="url">https://www.cisa.gov/known-exploited-vulnerabilities-catalog</span></p>
+</div>
+<span class="pgn" aria-hidden="true">19 / 54</span>
+<aside class="notes"><p>事例です。PaperCut NG/MF という、会社のプリンターの印刷を管理するソフトに、CSRF の脆弱性がありました。KEV カタログによると、条件がそろうと、セキュリティの設定を変えられたり、任意のコードを実行されたりするおそれがあるもので、実際の悪用が確認され、2025 年 7 月 28 日に一覧に追加されています。社内向けの管理画面も狙われるということです。</p><p>対策は 3 つです。</p><p>1 つ目は、データを変更する操作は GET ではなく POST などにして、CSRF トークンを確かめることです。CSRF トークンは、サーバーがフォームを表示するたびに発行する、推測できない合言葉のようなものです。攻撃者のサイトはこの値を知らないので、偽のリクエストを見分けられます。</p><p>2 つ目は Cookie に SameSite という属性を付けることです。これを付けると、ほかのサイトから送られたリクエストには Cookie が付かなくなります。SameSite には 3 つの設定があります。Strict は、ほかのサイトからのリクエストには一切 Cookie を付けない、いちばん厳しい設定です。Lax は、ほかのサイトのリンクから普通にページを開くときだけ Cookie を付け、ほかのサイトから送られたフォームの POST などには付けない設定です。None は、ほかのサイトからのリクエストにも Cookie を付ける、守りのない設定です。Chrome などのブラウザでは、何も指定しないと Lax として扱われますが、すべてのブラウザがそうではないので、自分で明示的に付けてください。</p><p>3 つ目はフレームワークに CSRF 対策の機能があれば、それを外さないことです。Rails や Django、Laravel などには標準で入っています。</p></aside>
+</section>
+<section class="slide l-list" data-src="15" data-part="1">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal" data-repeat>CSRF：事例と対策</h2><span class="dots" aria-hidden="true"><i class=""></i><i class="on"></i></span>
+<div class="body">
+<p class="lead reveal"><strong>対策</strong></p>
+<ul class="list"><li class="reveal"><span class="t">状態を変える操作は POST などにし、<strong>CSRF トークン</strong>（サーバーが発行する、推測できない合言葉）を確かめる</span></li><li class="reveal"><span class="t">Cookie に <strong>SameSite</strong> 属性を付け、ほかのサイトからのリクエストに Cookie が付かないようにする</span></li><li class="reveal"><span class="t">フレームワークの CSRF 対策の機能を外さない</span></li></ul>
+</div>
+<span class="pgn" aria-hidden="true">20 / 54</span>
+<aside class="notes" data-repeat><p>事例です。PaperCut NG/MF という、会社のプリンターの印刷を管理するソフトに、CSRF の脆弱性がありました。KEV カタログによると、条件がそろうと、セキュリティの設定を変えられたり、任意のコードを実行されたりするおそれがあるもので、実際の悪用が確認され、2025 年 7 月 28 日に一覧に追加されています。社内向けの管理画面も狙われるということです。</p><p>対策は 3 つです。</p><p>1 つ目は、データを変更する操作は GET ではなく POST などにして、CSRF トークンを確かめることです。CSRF トークンは、サーバーがフォームを表示するたびに発行する、推測できない合言葉のようなものです。攻撃者のサイトはこの値を知らないので、偽のリクエストを見分けられます。</p><p>2 つ目は Cookie に SameSite という属性を付けることです。これを付けると、ほかのサイトから送られたリクエストには Cookie が付かなくなります。SameSite には 3 つの設定があります。Strict は、ほかのサイトからのリクエストには一切 Cookie を付けない、いちばん厳しい設定です。Lax は、ほかのサイトのリンクから普通にページを開くときだけ Cookie を付け、ほかのサイトから送られたフォームの POST などには付けない設定です。None は、ほかのサイトからのリクエストにも Cookie を付ける、守りのない設定です。Chrome などのブラウザでは、何も指定しないと Lax として扱われますが、すべてのブラウザがそうではないので、自分で明示的に付けてください。</p><p>3 つ目はフレームワークに CSRF 対策の機能があれば、それを外さないことです。Rails や Django、Laravel などには標準で入っています。</p></aside>
+</section>
+<section class="slide l-flow" data-src="16" data-part="0">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal">OS コマンドインジェクション：攻撃の流れ</h2><span class="dots" aria-hidden="true"><i class="on"></i><i class=""></i></span>
+<div class="body">
+<ol class="flow" start="1" style="counter-reset: item 0"><li class="reveal"><span class="t">アプリがユーザーの入力を使って OS のコマンドを組み立て、シェル経由で実行している（例：画像の変換、ping での疎通確認）</span></li><li class="reveal"><span class="t">攻撃者はシェルで「次のコマンド」などの意味を持つ記号を混ぜた文字列を入力する</span></li></ol>
+</div>
+<span class="pgn" aria-hidden="true">21 / 54</span>
+<aside class="notes"><p>古典的な攻撃の最後は、OS コマンドインジェクションです。</p><p>アプリの中には、ユーザーの入力を使って OS のコマンドを組み立て、シェルを通して実行しているものがあります。たとえば、アップロードされた画像を変換ツールで変換したり、入力されたホスト名に ping を打って疎通を確かめたりする機能です。</p><p>シェルには、「このコマンドのあとに、次のコマンドを実行する」といった意味を持つ記号があります。攻撃者は、こうした記号を混ぜた文字列を入力します。</p><p>すると、アプリが意図していない別のコマンドが、サーバーの権限で実行されてしまいます。</p><p>サーバーでどんなコマンドでも実行できるということは、サーバーを乗っ取られたのとほぼ同じです。そこからデータを盗まれたり、社内のほかのシステムを攻撃する足がかりにされたりします。</p></aside>
+</section>
+<section class="slide l-flow" data-src="16" data-part="1">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal" data-repeat>OS コマンドインジェクション：攻撃の流れ</h2><span class="dots" aria-hidden="true"><i class=""></i><i class="on"></i></span>
+<div class="body">
+<ol class="flow" start="3" style="counter-reset: item 2"><li class="reveal"><span class="t">アプリが意図していない別のコマンドが、サーバーの権限で実行される</span></li><li class="reveal"><span class="t">サーバーを乗っ取られ、ほかのシステムへの足がかりにされる</span></li></ol>
+</div>
+<span class="pgn" aria-hidden="true">22 / 54</span>
+<aside class="notes" data-repeat><p>古典的な攻撃の最後は、OS コマンドインジェクションです。</p><p>アプリの中には、ユーザーの入力を使って OS のコマンドを組み立て、シェルを通して実行しているものがあります。たとえば、アップロードされた画像を変換ツールで変換したり、入力されたホスト名に ping を打って疎通を確かめたりする機能です。</p><p>シェルには、「このコマンドのあとに、次のコマンドを実行する」といった意味を持つ記号があります。攻撃者は、こうした記号を混ぜた文字列を入力します。</p><p>すると、アプリが意図していない別のコマンドが、サーバーの権限で実行されてしまいます。</p><p>サーバーでどんなコマンドでも実行できるということは、サーバーを乗っ取られたのとほぼ同じです。そこからデータを盗まれたり、社内のほかのシステムを攻撃する足がかりにされたりします。</p></aside>
+</section>
+<section class="slide l-demo" data-src="17" data-part="0">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal">OS コマンドインジェクション：例で見る</h2>
+<div class="body">
+<ol class="demo" start="1" style="counter-reset: item 0"><li class="reveal"><span class="t"><span class="term"><strong>攻撃者の入力</strong>：</span>疎通確認の画面（<code><span class="url">http://localhost:3000/ping</span></code>）のホスト名の欄に <code>127.0.0.1<mark class="inj">; cat /etc/passwd</mark></code> と入れる</span></li><li class="reveal"><span class="t"><span class="term"><strong>アプリの中で組み立てられるコマンド</strong>：</span><code>ping -c 1 127.0.0.1<mark class="inj">; cat /etc/passwd</mark></code> がシェルで実行される</span></li><li class="reveal"><span class="t"><span class="term"><strong>結果</strong>：</span><code>;</code> のあとの <code>cat /etc/passwd</code> も実行され、サーバーの中のファイルの中身が画面に返る</span></li></ol>
+</div>
+<span class="pgn" aria-hidden="true">23 / 54</span>
+<aside class="notes"><p>OS コマンドインジェクションの例です。これも自分の PC の中で動かす架空のアプリで、ホスト名を入れると ping で疎通を確かめてくれる画面です。</p><p>攻撃者は、ホスト名の後ろにセミコロンを付けて、別のコマンドを続けて書きます。</p><p>アプリが入力を文字列としてつなげてシェルに渡すと、シェルはセミコロンを「ここでコマンドが終わり、次のコマンドが始まる」という意味に読みます。</p><p>その結果、ping のあとに cat も実行され、サーバーの中のファイルの中身が画面に返ってきます。ここではファイルを読むだけですが、同じやり方で、どんなコマンドでも実行できてしまいます。</p></aside>
+</section>
+<section class="slide l-case" data-src="18" data-part="0">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal">OS コマンドインジェクション：事例と対策</h2><span class="dots" aria-hidden="true"><i class="on"></i><i class=""></i></span>
+<div class="body">
+<p class="lead reveal"><span class="meta"><strong>事例</strong>：Ivanti Connect Secure（社外から社内につなぐ VPN の製品）CVE-2024-21887</span><br><span class="key">コマンドインジェクションの脆弱性。ランサムウェアの攻撃でも使われたとされ、2024 年 1 月 10 日に KEV カタログに追加</span></p>
+<p class="src">出典：CISA KEV <span class="url">https://www.cisa.gov/known-exploited-vulnerabilities-catalog</span></p>
+</div>
+<span class="pgn" aria-hidden="true">24 / 54</span>
+<aside class="notes"><p>事例です。Ivanti Connect Secure は、社外から社内のネットワークにつなぐための VPN の製品です。VPN は、インターネットを通して、社内のネットワークに安全につなぐための仕組みです。この製品の Web の部分に、コマンドインジェクションの脆弱性がありました。KEV カタログによると、2024 年 1 月 10 日に一覧に追加され、ランサムウェアの攻撃でも使われたとされています。社内への入り口になる機器が乗っ取られると、被害は社内全体に広がります。</p><p>対策は、シェルを通さないことです。多くの言語には、コマンドの名前と引数を配列で渡して、シェルを通さずに直接実行する関数があります。Node.js なら exec ではなく execFile、Python なら subprocess.run に文字列ではなくリストを渡し、shell=True を使わない、という形です。こうすると、入力に記号が入っていても、ただの引数として扱われます。</p><p>さらに言えば、画像の変換などは、OS のコマンドを呼ばなくても、言語のライブラリでできることが多いです。そもそもコマンドを呼ばないのがいちばん安全です。</p></aside>
+</section>
+<section class="slide l-code" data-src="18" data-part="1">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal" data-repeat>OS コマンドインジェクション：事例と対策</h2><span class="dots" aria-hidden="true"><i class=""></i><i class="on"></i></span>
+<div class="body">
+<p class="lead reveal"><strong>対策</strong>：シェルを通さない。引数は配列で渡す</p>
+<pre class="code reveal"><span class="ln c ng">// NG：シェルで文字列を解釈させる</span>
+<span class="ln ng">exec(&quot;convert &quot; + filename + &quot; out.png&quot;);</span>
+<span class="ln c ok">// OK：シェルを通さず、引数を配列で渡す</span>
+<span class="ln ok">execFile(&quot;convert&quot;, [filename, &quot;out.png&quot;]);</span></pre>
+<p class="lead reveal">そもそも OS のコマンドを呼ばずに、言語のライブラリで済ませられないかも考える</p>
+</div>
+<span class="pgn" aria-hidden="true">25 / 54</span>
+<aside class="notes" data-repeat><p>事例です。Ivanti Connect Secure は、社外から社内のネットワークにつなぐための VPN の製品です。VPN は、インターネットを通して、社内のネットワークに安全につなぐための仕組みです。この製品の Web の部分に、コマンドインジェクションの脆弱性がありました。KEV カタログによると、2024 年 1 月 10 日に一覧に追加され、ランサムウェアの攻撃でも使われたとされています。社内への入り口になる機器が乗っ取られると、被害は社内全体に広がります。</p><p>対策は、シェルを通さないことです。多くの言語には、コマンドの名前と引数を配列で渡して、シェルを通さずに直接実行する関数があります。Node.js なら exec ではなく execFile、Python なら subprocess.run に文字列ではなくリストを渡し、shell=True を使わない、という形です。こうすると、入力に記号が入っていても、ただの引数として扱われます。</p><p>さらに言えば、画像の変換などは、OS のコマンドを呼ばなくても、言語のライブラリでできることが多いです。そもそもコマンドを呼ばないのがいちばん安全です。</p></aside>
+</section>
+<section class="slide l-table" data-src="19" data-part="0">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal">ここまでのまとめ：古典的な 4 つの攻撃</h2>
+<div class="body">
+<table class="table"><thead><tr><th>攻撃</th><th>何に注入されるか</th><th>対策の合言葉</th></tr></thead><tbody><tr class="reveal"><td>SQL インジェクション</td><td>SQL</td><td>プレースホルダ</td></tr><tr class="reveal"><td>XSS</td><td>HTML・JavaScript</td><td>エスケープ（文字として埋め込む）</td></tr><tr class="reveal"><td>OS コマンドインジェクション</td><td>シェル</td><td>シェルを通さない</td></tr><tr class="reveal"><td>CSRF</td><td>（注入ではなく、なりすまし）</td><td>CSRF トークン・SameSite</td></tr></tbody></table>
+<p class="lead reveal">どれも <strong>フレームワークの安全な書き方から外れたとき</strong> に起きやすい</p>
+</div>
+<span class="pgn" aria-hidden="true">26 / 54</span>
+<aside class="notes"><p>ここまでの 4 つをまとめます。</p><p>SQL インジェクションはプレースホルダ、XSS はエスケープ、OS コマンドインジェクションはシェルを通さない。この 3 つは「データと命令を混ぜない」という同じ考え方です。CSRF だけは注入ではなく、本人へのなりすましで、CSRF トークンと SameSite で防ぎます。</p><p>大事なのは、どれも最近のフレームワークを素直に使っていれば、かなりの部分が防がれているということです。事故が起きるのは、生の SQL を書いたとき、HTML を直接差し込んだとき、シェルを呼んだとき、CSRF 対策を外したとき、つまりフレームワークの安全な書き方から外れたときです。</p><p>コードレビューでは、こうした「安全な書き方から外れたところ」を重点的に見るようにしてください。</p></aside>
+</section>
+<section class="slide l-definition" data-src="20" data-part="0">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal">近年多い攻撃 1：ランサム攻撃の流れ</h2><span class="dots" aria-hidden="true"><i class="on"></i><i class=""></i><i class=""></i></span>
+<div class="body">
+<p class="lead reveal"><span class="term"><strong>ランサムウェア</strong>：</span>データを暗号化して使えなくし、元に戻す代わりに身代金（ランサム）を要求するマルウェア（悪意のあるソフトウェア）</p>
+</div>
+<span class="pgn" aria-hidden="true">27 / 54</span>
+<aside class="notes"><p>ここからは近年多い攻撃です。1 つ目は、10 大脅威の組織編で 1 位のランサム攻撃です。</p><p>ランサムウェアは、データを暗号化して使えなくし、元に戻す代わりに身代金、英語でランサムを要求するマルウェアです。マルウェアは、悪意を持って作られたソフトウェアの総称です。</p><p>流れはこうです。まず、さっきの Ivanti のような VPN の機器の脆弱性や、盗まれたパスワードなどを使って、社内のネットワークに入り込みます。</p><p>次に、社内の中で少しずつ権限を広げながら、ファイルサーバーやデータベースなど、重要なサーバーを探します。</p><p>そして、データを外に盗み出したうえで、暗号化してシステムを止めます。</p><p>最後に、「身代金を払わなければ元に戻さないし、盗んだデータも公開する」と脅します。暗号化と、データ公開の 2 つで脅すので、二重の脅迫と呼ばれます。</p></aside>
+</section>
+<section class="slide l-flow" data-src="20" data-part="1">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal" data-repeat>近年多い攻撃 1：ランサム攻撃の流れ</h2><span class="dots" aria-hidden="true"><i class=""></i><i class="on"></i><i class=""></i></span>
+<div class="body">
+<ol class="flow" start="1" style="counter-reset: item 0"><li class="reveal"><span class="t">VPN の機器の脆弱性や、盗まれたパスワードなどから社内に入り込む</span></li><li class="reveal"><span class="t">社内のネットワークの中で権限を広げ、重要なサーバーを探す</span></li></ol>
+</div>
+<span class="pgn" aria-hidden="true">28 / 54</span>
+<aside class="notes" data-repeat><p>ここからは近年多い攻撃です。1 つ目は、10 大脅威の組織編で 1 位のランサム攻撃です。</p><p>ランサムウェアは、データを暗号化して使えなくし、元に戻す代わりに身代金、英語でランサムを要求するマルウェアです。マルウェアは、悪意を持って作られたソフトウェアの総称です。</p><p>流れはこうです。まず、さっきの Ivanti のような VPN の機器の脆弱性や、盗まれたパスワードなどを使って、社内のネットワークに入り込みます。</p><p>次に、社内の中で少しずつ権限を広げながら、ファイルサーバーやデータベースなど、重要なサーバーを探します。</p><p>そして、データを外に盗み出したうえで、暗号化してシステムを止めます。</p><p>最後に、「身代金を払わなければ元に戻さないし、盗んだデータも公開する」と脅します。暗号化と、データ公開の 2 つで脅すので、二重の脅迫と呼ばれます。</p></aside>
+</section>
+<section class="slide l-flow" data-src="20" data-part="2">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal" data-repeat>近年多い攻撃 1：ランサム攻撃の流れ</h2><span class="dots" aria-hidden="true"><i class=""></i><i class=""></i><i class="on"></i></span>
+<div class="body">
+<ol class="flow" start="3" style="counter-reset: item 2"><li class="reveal"><span class="t">データを盗み出したうえで、暗号化してシステムを止める</span></li><li class="reveal"><span class="t">「身代金を払わなければ、盗んだデータを公開する」と脅す（二重の脅迫）</span></li></ol>
+</div>
+<span class="pgn" aria-hidden="true">29 / 54</span>
+<aside class="notes" data-repeat><p>ここからは近年多い攻撃です。1 つ目は、10 大脅威の組織編で 1 位のランサム攻撃です。</p><p>ランサムウェアは、データを暗号化して使えなくし、元に戻す代わりに身代金、英語でランサムを要求するマルウェアです。マルウェアは、悪意を持って作られたソフトウェアの総称です。</p><p>流れはこうです。まず、さっきの Ivanti のような VPN の機器の脆弱性や、盗まれたパスワードなどを使って、社内のネットワークに入り込みます。</p><p>次に、社内の中で少しずつ権限を広げながら、ファイルサーバーやデータベースなど、重要なサーバーを探します。</p><p>そして、データを外に盗み出したうえで、暗号化してシステムを止めます。</p><p>最後に、「身代金を払わなければ元に戻さないし、盗んだデータも公開する」と脅します。暗号化と、データ公開の 2 つで脅すので、二重の脅迫と呼ばれます。</p></aside>
+</section>
+<section class="slide l-case" data-src="21" data-part="0">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal">ランサム攻撃：事例と対策</h2><span class="dots" aria-hidden="true"><i class="on"></i><i class=""></i></span>
+<div class="body">
+<p class="lead reveal"><span class="meta"><strong>事例</strong>：KADOKAWA（2024 年 6 月）</span><br><span class="key">グループへのランサムウェア攻撃で情報が漏えい。外部への漏えいが確認された個人情報は 254,241 人分</span></p>
+<p class="src">出典：KADOKAWA のお知らせ（2024 年 8 月 5 日）<span class="url">https://www.kadokawa.co.jp/topics/12088/</span></p>
+</div>
+<span class="pgn" aria-hidden="true">30 / 54</span>
+<aside class="notes"><p>事例です。2024 年 6 月、KADOKAWA グループがランサムウェアの攻撃を受けました。2024 年 8 月 5 日の同社のお知らせによると、外部に漏れたことが確認された個人情報は 25 万 4241 人分にのぼります。日本の大きな会社でも、ここまでの被害になるということです。</p><p>エンジニアにできる対策は 3 つです。</p><p>1 つ目は、外から入れる入り口、つまり VPN や管理画面、公開しているサーバーのソフトウェアの更新を後回しにしないことです。入り込まれる最初のきっかけは、多くの場合ここです。</p><p>2 つ目は管理者の権限やクラウドのアクセスキーを、必要な人と必要な範囲にしぼることです。入り込まれても、広げられる範囲が小さくなります。</p><p>3 つ目はバックアップを本番とは別の場所に取り、実際に戻せるかを試しておくことです。バックアップも一緒に暗号化されてしまう事故がよくあります。</p></aside>
+</section>
+<section class="slide l-list" data-src="21" data-part="1">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal" data-repeat>ランサム攻撃：事例と対策</h2><span class="dots" aria-hidden="true"><i class=""></i><i class="on"></i></span>
+<div class="body">
+<p class="lead reveal"><strong>エンジニアにできる対策</strong></p>
+<ul class="list"><li class="reveal"><span class="t">外から入れる入り口（VPN・管理画面・公開サーバー）の更新を後回しにしない</span></li><li class="reveal"><span class="t">管理者の権限やアクセスキーを必要な人・必要な範囲にしぼる</span></li><li class="reveal"><span class="t">バックアップを本番とは別の場所に取り、戻せるかを試しておく</span></li></ul>
+</div>
+<span class="pgn" aria-hidden="true">31 / 54</span>
+<aside class="notes" data-repeat><p>事例です。2024 年 6 月、KADOKAWA グループがランサムウェアの攻撃を受けました。2024 年 8 月 5 日の同社のお知らせによると、外部に漏れたことが確認された個人情報は 25 万 4241 人分にのぼります。日本の大きな会社でも、ここまでの被害になるということです。</p><p>エンジニアにできる対策は 3 つです。</p><p>1 つ目は、外から入れる入り口、つまり VPN や管理画面、公開しているサーバーのソフトウェアの更新を後回しにしないことです。入り込まれる最初のきっかけは、多くの場合ここです。</p><p>2 つ目は管理者の権限やクラウドのアクセスキーを、必要な人と必要な範囲にしぼることです。入り込まれても、広げられる範囲が小さくなります。</p><p>3 つ目はバックアップを本番とは別の場所に取り、実際に戻せるかを試しておくことです。バックアップも一緒に暗号化されてしまう事故がよくあります。</p></aside>
+</section>
+<section class="slide l-definition" data-src="22" data-part="0">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal">近年多い攻撃 2：サプライチェーン攻撃の流れ</h2><span class="dots" aria-hidden="true"><i class="on"></i><i class=""></i></span>
+<div class="body">
+<p class="lead reveal"><span class="term"><strong>サプライチェーン</strong>：</span>自分たちの製品やサービスを作るのに使っている、ほかの会社や外部のソフトウェアのつながり</p>
+</div>
+<span class="pgn" aria-hidden="true">32 / 54</span>
+<aside class="notes"><p>2 つ目は、組織編で 2 位のサプライチェーンや委託先を狙った攻撃です。</p><p>サプライチェーンは、もともと製品の部品の供給網のことですが、ソフトウェアの世界では、自分たちのサービスを作るのに使っている、外部のライブラリや、開発や運用を委託している会社などのつながりを指します。</p><p>流れはこうです。攻撃者は、守りの固い組織そのものではなく、その組織が使っているライブラリや委託先を狙います。</p><p>ライブラリに悪意のあるコードを紛れ込ませる方法はいろいろあります。開発者のアカウントを乗っ取って公開したり、長い時間をかけてプロジェクトの一員として信頼を得てから仕込んだり、です。</p><p>そして、利用者がいつもどおりライブラリを更新すると、悪意のあるコードがそのまま取り込まれてしまいます。みなさんが npm や pip でライブラリを入れるときも、同じことが起こりえます。</p></aside>
+</section>
+<section class="slide l-flow" data-src="22" data-part="1">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal" data-repeat>近年多い攻撃 2：サプライチェーン攻撃の流れ</h2><span class="dots" aria-hidden="true"><i class=""></i><i class="on"></i></span>
+<div class="body">
+<ol class="flow" start="1" style="counter-reset: item 0"><li class="reveal"><span class="t">攻撃者は狙った組織そのものではなく、その組織が使っているライブラリや委託先を狙う</span></li><li class="reveal"><span class="t">ライブラリに悪意のあるコードを紛れ込ませる（乗っ取ったアカウントでの公開、長い時間をかけて信頼を得るなど）</span></li><li class="reveal"><span class="t">利用者がいつもどおり更新すると、悪意のあるコードが取り込まれる</span></li></ol>
+</div>
+<span class="pgn" aria-hidden="true">33 / 54</span>
+<aside class="notes" data-repeat><p>2 つ目は、組織編で 2 位のサプライチェーンや委託先を狙った攻撃です。</p><p>サプライチェーンは、もともと製品の部品の供給網のことですが、ソフトウェアの世界では、自分たちのサービスを作るのに使っている、外部のライブラリや、開発や運用を委託している会社などのつながりを指します。</p><p>流れはこうです。攻撃者は、守りの固い組織そのものではなく、その組織が使っているライブラリや委託先を狙います。</p><p>ライブラリに悪意のあるコードを紛れ込ませる方法はいろいろあります。開発者のアカウントを乗っ取って公開したり、長い時間をかけてプロジェクトの一員として信頼を得てから仕込んだり、です。</p><p>そして、利用者がいつもどおりライブラリを更新すると、悪意のあるコードがそのまま取り込まれてしまいます。みなさんが npm や pip でライブラリを入れるときも、同じことが起こりえます。</p></aside>
+</section>
+<section class="slide l-case" data-src="23" data-part="0">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal">サプライチェーン攻撃：事例と対策</h2><span class="dots" aria-hidden="true"><i class="on"></i><i class=""></i></span>
+<div class="body">
+<p class="lead reveal"><span class="meta"><strong>事例</strong>：xz-utils（Linux で広く使われる圧縮のライブラリ）CVE-2024-3094</span><br><span class="key">バージョン 5.6.0 と 5.6.1 に悪意のあるコードが埋め込まれていた</span></p>
+<p class="src">出典：CISA（2024 年 3 月 29 日）<span class="url">https://www.cisa.gov/news-events/alerts/2024/03/29/reported-supply-chain-compromise-affecting-xz-utils-data-compression-library-cve-2024-3094</span></p>
+</div>
+<span class="pgn" aria-hidden="true">34 / 54</span>
+<aside class="notes"><p>事例です。xz-utils は、Linux で広く使われている圧縮のためのライブラリです。CISA の 2024 年 3 月 29 日の注意喚起によると、そのバージョン 5.6.0 と 5.6.1 に、悪意のあるコードが埋め込まれていました。誰もが信頼して使っている基本的なライブラリでも、こういうことが起こるということです。</p><p>エンジニアにできる対策は 3 つです。</p><p>1 つ目はロックファイルで使うバージョンを固定することです。ロックファイルは、package-lock.json のように、実際に入れたライブラリのバージョンを記録するファイルです。知らないうちに新しいバージョンが入るのを防げます。</p><p>2 つ目は依存しているライブラリに脆弱性がないかを、npm audit や GitHub の Dependabot などのツールで定期的に調べることです。</p><p>3 つ目は新しいライブラリを入れる前に、名前のつづりが正しいか、使っている人が多いか、更新が続いているかを確かめることです。有名なライブラリに似た名前の偽物もあります。</p></aside>
+</section>
+<section class="slide l-list" data-src="23" data-part="1">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal" data-repeat>サプライチェーン攻撃：事例と対策</h2><span class="dots" aria-hidden="true"><i class=""></i><i class="on"></i></span>
+<div class="body">
+<p class="lead reveal"><strong>エンジニアにできる対策</strong></p>
+<ul class="list"><li class="reveal"><span class="t">ロックファイル（<code>package-lock.json</code> など）で、使うバージョンを固定する</span></li><li class="reveal"><span class="t">依存しているライブラリの脆弱性をツール（<code>npm audit</code>、Dependabot など）で定期的に調べる</span></li><li class="reveal"><span class="t">新しいライブラリを入れる前に、名前のつづり・利用者の数・更新の状況を確かめる</span></li></ul>
+</div>
+<span class="pgn" aria-hidden="true">35 / 54</span>
+<aside class="notes" data-repeat><p>事例です。xz-utils は、Linux で広く使われている圧縮のためのライブラリです。CISA の 2024 年 3 月 29 日の注意喚起によると、そのバージョン 5.6.0 と 5.6.1 に、悪意のあるコードが埋め込まれていました。誰もが信頼して使っている基本的なライブラリでも、こういうことが起こるということです。</p><p>エンジニアにできる対策は 3 つです。</p><p>1 つ目はロックファイルで使うバージョンを固定することです。ロックファイルは、package-lock.json のように、実際に入れたライブラリのバージョンを記録するファイルです。知らないうちに新しいバージョンが入るのを防げます。</p><p>2 つ目は依存しているライブラリに脆弱性がないかを、npm audit や GitHub の Dependabot などのツールで定期的に調べることです。</p><p>3 つ目は新しいライブラリを入れる前に、名前のつづりが正しいか、使っている人が多いか、更新が続いているかを確かめることです。有名なライブラリに似た名前の偽物もあります。</p></aside>
+</section>
+<section class="slide l-definition" data-src="24" data-part="0">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal">近年多い攻撃 3：盗まれた認証情報での不正ログイン</h2><span class="dots" aria-hidden="true"><i class="on"></i><i class=""></i></span>
+<div class="body">
+<p class="lead reveal"><span class="term"><strong>認証情報</strong>：</span>ID・パスワード・アクセスキーなど、本人であることを確かめるための情報</p>
+</div>
+<span class="pgn" aria-hidden="true">36 / 54</span>
+<aside class="notes"><p>3 つ目は、盗まれた認証情報での不正ログインです。</p><p>認証情報は、ID やパスワード、クラウドのアクセスキーなど、本人であることを確かめるための情報のことです。</p><p>流れはシンプルです。まず、PC に入り込んだマルウェアや、ほかのサービスからの流出などで、ID とパスワードが盗まれます。</p><p>攻撃者は、その認証情報を使って、本人として正面からログインします。脆弱性を突く必要すらありません。</p><p>しかも、システムから見ると、正しい ID とパスワードでの正規のログインなので、気づかれにくいのが特徴です。</p></aside>
+</section>
+<section class="slide l-flow" data-src="24" data-part="1">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal" data-repeat>近年多い攻撃 3：盗まれた認証情報での不正ログイン</h2><span class="dots" aria-hidden="true"><i class=""></i><i class="on"></i></span>
+<div class="body">
+<ol class="flow" start="1" style="counter-reset: item 0"><li class="reveal"><span class="t">マルウェアや、ほかのサービスからの流出などで、ID とパスワードが盗まれる</span></li><li class="reveal"><span class="t">攻撃者は盗んだ認証情報で、本人として正面からログインする</span></li><li class="reveal"><span class="t">正規のログインに見えるので、気づかれにくい</span></li></ol>
+</div>
+<span class="pgn" aria-hidden="true">37 / 54</span>
+<aside class="notes" data-repeat><p>3 つ目は、盗まれた認証情報での不正ログインです。</p><p>認証情報は、ID やパスワード、クラウドのアクセスキーなど、本人であることを確かめるための情報のことです。</p><p>流れはシンプルです。まず、PC に入り込んだマルウェアや、ほかのサービスからの流出などで、ID とパスワードが盗まれます。</p><p>攻撃者は、その認証情報を使って、本人として正面からログインします。脆弱性を突く必要すらありません。</p><p>しかも、システムから見ると、正しい ID とパスワードでの正規のログインなので、気づかれにくいのが特徴です。</p></aside>
+</section>
+<section class="slide l-case" data-src="25" data-part="0">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal">不正ログイン：事例と対策</h2><span class="dots" aria-hidden="true"><i class="on"></i><i class=""></i></span>
+<div class="body">
+<p class="lead reveal"><span class="meta"><strong>事例</strong>：Snowflake（クラウドのデータ基盤）の利用者の環境（2024 年）</span><br><span class="key">攻撃グループ UNC5537 が、盗まれた認証情報で多くの利用者の環境に入り込み、データを盗んで脅迫。被害にあったアカウントは多要素認証（下で説明）を設定していなかった</span></p>
+<p class="src">出典：Mandiant（2024 年 6 月 11 日）<span class="url">https://cloud.google.com/blog/topics/threat-intelligence/unc5537-snowflake-data-theft-extortion</span></p>
+</div>
+<span class="pgn" aria-hidden="true">38 / 54</span>
+<aside class="notes"><p>事例です。Snowflake は、多くの会社がデータを集めて分析するのに使っているクラウドのサービスです。2024 年、Mandiant というセキュリティの会社の 6 月 11 日の報告によると、UNC5537 という攻撃グループが、盗まれた認証情報を使って、Snowflake の多くの利用者の環境に入り込み、データを盗んで脅迫しました。Mandiant が対応したすべての事例は盗まれた認証情報にさかのぼり、被害にあったアカウントは多要素認証を設定していなかった、とされています。多要素認証は、パスワードに加えて別の方法でも本人かを確かめる仕組みで、すぐあとで説明します。盗まれた認証情報と、多要素認証を設定していなかったことが重なって、大きな被害になった、というのが大事な点です。</p><p>対策の 1 つ目は多要素認証を必ず設定することです。多要素認証は、パスワードに加えて、スマホのアプリに表示される番号など、別の方法でも本人かを確かめる仕組みです。パスワードが盗まれても、それだけではログインできなくなります。</p><p>2 つ目はパスワードやアクセスキーを、コードや Git のリポジトリに書かないことです。リポジトリに一度書くと、消しても履歴に残ります。</p><p>3 つ目は使わなくなったアカウントやキーをきちんと消すことです。</p></aside>
+</section>
+<section class="slide l-list" data-src="25" data-part="1">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal" data-repeat>不正ログイン：事例と対策</h2><span class="dots" aria-hidden="true"><i class=""></i><i class="on"></i></span>
+<div class="body">
+<p class="lead reveal"><strong>エンジニアにできる対策</strong></p>
+<ul class="list"><li class="reveal"><span class="t"><strong>多要素認証</strong>（パスワードに加えて、スマホのアプリなど別の方法でも確かめる）を必ず設定する</span></li><li class="reveal"><span class="t">パスワードやアクセスキーをコードや Git のリポジトリに書かない</span></li><li class="reveal"><span class="t">使わなくなったアカウントやキーは消す</span></li></ul>
+</div>
+<span class="pgn" aria-hidden="true">39 / 54</span>
+<aside class="notes" data-repeat><p>事例です。Snowflake は、多くの会社がデータを集めて分析するのに使っているクラウドのサービスです。2024 年、Mandiant というセキュリティの会社の 6 月 11 日の報告によると、UNC5537 という攻撃グループが、盗まれた認証情報を使って、Snowflake の多くの利用者の環境に入り込み、データを盗んで脅迫しました。Mandiant が対応したすべての事例は盗まれた認証情報にさかのぼり、被害にあったアカウントは多要素認証を設定していなかった、とされています。多要素認証は、パスワードに加えて別の方法でも本人かを確かめる仕組みで、すぐあとで説明します。盗まれた認証情報と、多要素認証を設定していなかったことが重なって、大きな被害になった、というのが大事な点です。</p><p>対策の 1 つ目は多要素認証を必ず設定することです。多要素認証は、パスワードに加えて、スマホのアプリに表示される番号など、別の方法でも本人かを確かめる仕組みです。パスワードが盗まれても、それだけではログインできなくなります。</p><p>2 つ目はパスワードやアクセスキーを、コードや Git のリポジトリに書かないことです。リポジトリに一度書くと、消しても履歴に残ります。</p><p>3 つ目は使わなくなったアカウントやキーをきちんと消すことです。</p></aside>
+</section>
+<section class="slide l-premise" data-src="26" data-part="0">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal">パッチの予告：なぜ「予告だけ」で詳細は伏せるのか</h2><span class="dots" aria-hidden="true"><i class="on"></i><i class=""></i></span>
+<div class="body">
+<p class="lead reveal"><strong>パッチ</strong>：ソフトウェアの脆弱性を直すための更新</p>
+<p class="lead reveal">開発元はパッチを出す前に「〇月〇日にパッチを出す」<mark>と予告だけして、脆弱性の中身はパッチを出す日まで伏せることがある</mark></p>
+</div>
+<span class="pgn" aria-hidden="true">40 / 54</span>
+<aside class="notes"><p>ここで、さっきの「更新を後回しにしない」につながる話を 1 つします。</p><p>パッチは、ソフトウェアの脆弱性を直すための更新のことです。OS やライブラリの「セキュリティ更新」と呼ばれるものがそれです。</p><p>ニュースを追っていると、ソフトウェアの開発元が「何月何日にパッチを出します」と先に予告だけして、肝心の脆弱性の中身はパッチを出す日まで教えてくれない、ということがよくあります。</p><p>こう聞くと、「予告なんていらないのでは？　パッチを出すときに、脆弱性があったことも一緒に知らせればいいのでは？」と思うかもしれません。この疑問に、2 つに分けて答えます。1 つは「なぜ詳細を伏せるのか」、もう 1 つは「それなら、なぜわざわざ予告をするのか」です。</p></aside>
+</section>
+<section class="slide l-statement" data-src="26" data-part="1">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal" data-repeat>パッチの予告：なぜ「予告だけ」で詳細は伏せるのか</h2><span class="dots" aria-hidden="true"><i class=""></i><i class="on"></i></span>
+<div class="body">
+<p class="lead reveal">「予告はいらないのでは？　パッチを出すときに、脆弱性があったことも一緒に知らせればよいのでは？」</p>
+</div>
+<span class="pgn" aria-hidden="true">41 / 54</span>
+<aside class="notes" data-repeat><p>ここで、さっきの「更新を後回しにしない」につながる話を 1 つします。</p><p>パッチは、ソフトウェアの脆弱性を直すための更新のことです。OS やライブラリの「セキュリティ更新」と呼ばれるものがそれです。</p><p>ニュースを追っていると、ソフトウェアの開発元が「何月何日にパッチを出します」と先に予告だけして、肝心の脆弱性の中身はパッチを出す日まで教えてくれない、ということがよくあります。</p><p>こう聞くと、「予告なんていらないのでは？　パッチを出すときに、脆弱性があったことも一緒に知らせればいいのでは？」と思うかもしれません。この疑問に、2 つに分けて答えます。1 つは「なぜ詳細を伏せるのか」、もう 1 つは「それなら、なぜわざわざ予告をするのか」です。</p></aside>
+</section>
+<section class="slide l-reason" data-src="27" data-part="0" data-n="1">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal">理由 1：詳細は、直す手段がない間は攻撃の手がかりになる</h2>
+<div class="body">
+<ul class="reason"><li class="reveal"><span class="t">脆弱性の詳細（どこに・どんな入力で）は、攻撃者にとって攻撃の手がかりになる</span></li><li class="reveal"><span class="t">パッチがないうちに詳細が広まると、利用者は守る手段がないまま攻撃される</span></li><li class="reveal"><span class="t">そこで、見つけた人・開発元・調整する機関のあいだだけで情報を管理し、直す方法ができてから公表する（<strong>協調された脆弱性開示</strong>）</span></li></ul>
+<p class="lead reveal">日本では、IPA と JPCERT/CC が届出を受けて、開発元と公表日を調整している</p>
+<p class="src">出典：IPA・JPCERT/CC ほか「情報セキュリティ早期警戒パートナーシップガイドライン 2026 年版」（2026 年 10 月）<span class="url">https://www.ipa.go.jp/security/guide/vuln/partnership_guide.html</span></p>
+</div>
+<span class="pgn" aria-hidden="true">42 / 54</span>
+<aside class="notes"><p>まず、なぜ詳細を伏せるのかです。</p><p>脆弱性の詳細、つまり、プログラムのどこに弱点があって、どんな入力を送ると悪用できるのか、という情報は、攻撃者にとっては攻撃の手がかりそのものです。</p><p>パッチができる前にこの詳細が広まると、利用者は直す手段がないまま、攻撃者だけが攻撃の準備をできる状態になります。これがいちばん危ない状態です。</p><p>そこで、脆弱性を見つけた人、開発元、その間を取り持つ機関のあいだだけで情報を管理し、直す方法ができてから一斉に公表する、というやり方が広く取られています。これを「協調された脆弱性開示」と言います。協調、つまり関係者が足並みをそろえて開示する、という意味です。</p><p>日本では、IPA が脆弱性の届出を受け付け、JPCERT/CC が開発元との調整をして、公表の日程を決めています。JPCERT/CC は、日本でセキュリティの事故の相談を受けたり、脆弱性について開発元と調整したりしている組織です。その手順は、IPA と JPCERT/CC などが作っている「情報セキュリティ早期警戒パートナーシップガイドライン」に書かれています。</p><p>みなさんがもし脆弱性を見つけたら、SNS などで公開せずに、開発元か IPA に届け出てください。</p></aside>
+</section>
+<section class="slide l-reason" data-src="28" data-part="0" data-n="2">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal">理由 2：パッチが出たら時間との勝負になるので予告する</h2><span class="dots" aria-hidden="true"><i class="on"></i><i class=""></i></span>
+<div class="body">
+<ul class="reason"><li class="reveal"><span class="t">パッチが出ると、攻撃者はパッチの前と後の差分から、直した脆弱性を突く攻撃のコードを作れる（研究では、自動で、数分で作れた例もある）</span></li><li class="reveal"><span class="t">だから利用者はパッチが出たらすぐに当てたい。そのためには、作業の時間と人を前もって用意しておく必要がある</span></li></ul>
+</div>
+<span class="pgn" aria-hidden="true">43 / 54</span>
+<aside class="notes"><p>次に、それならなぜ予告をするのか、です。</p><p>パッチは、公開されたとたんに、攻撃者の手にも渡ります。攻撃者は、パッチを当てる前と後のプログラムを比べて、その差分、つまりどこが直されたのかを調べれば、直された脆弱性の場所がわかります。そこから、まだパッチを当てていない相手を狙う攻撃のコードを作れます。2008 年に、IEEE S&amp;P というセキュリティの国際学会で発表された研究では、パッチからこの攻撃のコードを自動で作り、場合によっては数分で作れることが示されています。</p><p>つまり、パッチが出た瞬間から、利用者と攻撃者の時間との勝負が始まります。利用者は、できるだけ早くパッチを当てたい。でも、会社のサーバーの更新には、作業する人と時間、止めてよい時間帯の調整が要ります。これを、パッチが出てから慌てて用意していては間に合いません。</p><p>そこで予告です。予告では、「いつ出すか」と「どれくらい深刻か」だけを伝えます。深刻度は、その脆弱性がどれくらい危ないかを表す段階のことです。中身は伝えないので、攻撃者は予告だけでは攻撃を作れません。「深刻な穴がある」と知れば攻撃者も探し始めるかもしれませんが、どこにあるかがわからなければ、大きなソフトウェアの中から見つけるのは、差分を見る場合よりずっと難しくなります。一方、利用者は、予告を見て、公開の日に作業の時間と人を空けておけます。</p><p>最初の疑問に戻ると、予告をせずにパッチと詳細を同時に出すと、攻撃者は公開と同時に準備を始めるのに、利用者は何も準備できていない、という状態になります。予告は、利用者だけが先に準備を始められるようにするためのものです。</p><p>Microsoft のように、毎月第 2 火曜日にセキュリティの更新を出す、と日を決めている開発元もあります。日が決まっていれば、利用者は毎月その日に作業の予定を入れておけます。</p></aside>
+</section>
+<section class="slide l-compare" data-src="28" data-part="1">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal" data-repeat>理由 2：パッチが出たら時間との勝負になるので予告する</h2><span class="dots" aria-hidden="true"><i class=""></i><i class="on"></i></span>
+<div class="body">
+<ul class="compare"><li class="reveal"><span class="t">予告は「いつ出すか」と「どれくらい深刻か（深刻度）」だけを伝え、中身は伝えない</span></li><li class="reveal"><span class="t">予告せず、パッチと詳細を同時に出すと、攻撃者は公開と同時に準備を始めるのに、利用者は何も準備できていない</span></li></ul>
+<p class="src">出典：Brumley ほか（セキュリティの国際学会 IEEE S&amp;P、2008 年）<span class="url">https://bitblaze.cs.berkeley.edu/apeg.html</span></p>
+<p class="src">Microsoft の更新日（毎月第 2 火曜日）<span class="url">https://www.microsoft.com/en-us/msrc/faqs-security-update-guide</span></p>
+</div>
+<span class="pgn" aria-hidden="true">44 / 54</span>
+<aside class="notes" data-repeat><p>次に、それならなぜ予告をするのか、です。</p><p>パッチは、公開されたとたんに、攻撃者の手にも渡ります。攻撃者は、パッチを当てる前と後のプログラムを比べて、その差分、つまりどこが直されたのかを調べれば、直された脆弱性の場所がわかります。そこから、まだパッチを当てていない相手を狙う攻撃のコードを作れます。2008 年に、IEEE S&amp;P というセキュリティの国際学会で発表された研究では、パッチからこの攻撃のコードを自動で作り、場合によっては数分で作れることが示されています。</p><p>つまり、パッチが出た瞬間から、利用者と攻撃者の時間との勝負が始まります。利用者は、できるだけ早くパッチを当てたい。でも、会社のサーバーの更新には、作業する人と時間、止めてよい時間帯の調整が要ります。これを、パッチが出てから慌てて用意していては間に合いません。</p><p>そこで予告です。予告では、「いつ出すか」と「どれくらい深刻か」だけを伝えます。深刻度は、その脆弱性がどれくらい危ないかを表す段階のことです。中身は伝えないので、攻撃者は予告だけでは攻撃を作れません。「深刻な穴がある」と知れば攻撃者も探し始めるかもしれませんが、どこにあるかがわからなければ、大きなソフトウェアの中から見つけるのは、差分を見る場合よりずっと難しくなります。一方、利用者は、予告を見て、公開の日に作業の時間と人を空けておけます。</p><p>最初の疑問に戻ると、予告をせずにパッチと詳細を同時に出すと、攻撃者は公開と同時に準備を始めるのに、利用者は何も準備できていない、という状態になります。予告は、利用者だけが先に準備を始められるようにするためのものです。</p><p>Microsoft のように、毎月第 2 火曜日にセキュリティの更新を出す、と日を決めている開発元もあります。日が決まっていれば、利用者は毎月その日に作業の予定を入れておけます。</p></aside>
+</section>
+<section class="slide l-timeline" data-src="29" data-part="0">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal">パッチの予告：事例</h2>
+<div class="body">
+<p class="lead reveal"><strong>事例</strong>：OpenSSL（暗号化の通信で広く使われるライブラリ）3.0.7</p>
+<ul class="timeline"><li class="reveal"><span class="t">2022 年 10 月 25 日：「11 月 1 日にバージョン 3.0.7 を出す。直す脆弱性の深刻度は、いちばん高い CRITICAL」<mark>とだけ予告。脆弱性の中身は書かれていなかった</mark></span></li><li class="reveal"><span class="t">2022 年 11 月 1 日：パッチと詳細（CVE-2022-3602・CVE-2022-3786）を公開。調べ直した結果、深刻度は 1 段下の HIGH に下げられた</span></li></ul>
+<p class="src">出典：OpenSSL の予告（2022 年 10 月 25 日）<span class="url">https://mta.openssl.org/pipermail/openssl-project/2022-October/003039.html</span></p>
+<p class="src">OpenSSL の説明（2022 年 11 月 1 日）<span class="url">https://openssl-library.org/post/2022-11-01-email-address-overflows/</span></p>
+<p class="src">OpenSSL のセキュリティポリシー <span class="url">https://openssl-library.org/policies/general/security-policy/</span></p>
+</div>
+<span class="pgn" aria-hidden="true">45 / 54</span>
+<aside class="notes"><p>実際の事例です。OpenSSL は、Web サイトの暗号化の通信などで世界中で使われているライブラリです。</p><p>2022 年 10 月 25 日、OpenSSL の開発チームは、「11 月 1 日にバージョン 3.0.7 を出します。直す脆弱性の深刻度は、いちばん高い CRITICAL です」とだけ予告しました。どこにどんな脆弱性があるのかは、一切書かれていませんでした。OpenSSL のセキュリティポリシーには、予告ではリリースの日時と深刻度だけを知らせること、深刻な脆弱性の詳細は、一部の組織にだけ前もって知らせ、それ以外にはリリースまで伏せることが書かれています。前もって知らされるのは、OpenSSL を組み込んだ OS を配っている組織などです。ポリシーには、多くの利用者は OpenSSL を OS などの配布元から受け取っていて、配布元から更新を受け取るのがいちばん効果的な守り方だ、とも書かれています。情報を漏らした組織は、次からは知らされなくなります。予告そのものは、ふつう公開の 1 週間ほど前に出されます。</p><p>世界中の利用者は、この予告を見て、11 月 1 日に更新する準備をしました。</p><p>そして 11 月 1 日、パッチと一緒に、CVE-2022-3602 と CVE-2022-3786 という 2 つの脆弱性の詳細が公開されました。前もって詳細を知らされた組織が試したところ、思ったほど悪用しやすくないとわかり、深刻度は公開の日に 1 段下の HIGH に下げられました。予告のあとに深刻度が変わることもある、ということも覚えておいてください。</p></aside>
+</section>
+<section class="slide l-cards" data-src="30" data-part="0">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal">パッチの予告：エンジニアにできること</h2>
+<div class="body">
+<ul class="cards"><li class="reveal"><span class="t">使っているソフトウェアの予告を受け取れるようにしておき、予告を見たら、公開の日に更新できるよう準備する</span></li><li class="reveal"><span class="t">自分で脆弱性を見つけたら、公開せずに開発元か IPA に届け出る</span></li></ul>
+</div>
+<span class="pgn" aria-hidden="true">46 / 54</span>
+<aside class="notes"><p>エンジニアにできることは 2 つです。</p><p>1 つ目は自分たちが使っているソフトウェアの予告を受け取れるようにしておき、予告を見たら、公開の日にすぐ更新できるよう準備しておくことです。開発元のメーリングリストや、resources.md で紹介している JVN、これは日本で使われている製品の脆弱性の情報をまとめたサイトですが、ここなどで追えます。</p><p>2 つ目は、さっきも言いましたが、自分で脆弱性を見つけたら、公開せずに開発元か IPA に届け出ることです。</p></aside>
+</section>
+<section class="slide l-table" data-src="31" data-part="0">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal">CVE の読み方：何が書かれているか</h2>
+<div class="body">
+<p class="lead reveal">パッチの公開と一緒に、CVE の番号の <strong>記載</strong>（CVE レコード）が公開される</p>
+<table class="table"><thead><tr><th>書かれていること</th><th>書かれないこと</th></tr></thead><tbody><tr class="reveal"><td>影響を受ける製品とバージョン</td><td>攻撃の手順（どこに、どんな入力を送るか）</td></tr><tr class="reveal"><td>脆弱性の種類（CWE という分類の番号）</td><td></td></tr><tr class="reveal"><td>悪用されると何ができてしまうか</td><td></td></tr><tr class="reveal"><td>深刻度（CVSS という物差しの点数と段階）</td><td></td></tr></tbody></table>
+<p class="src">出典：CVE Program 用語集 <span class="url">https://www.cve.org/ResourcesSupport/Glossary</span></p>
+<p class="src">MITRE「CWE-89」<span class="url">https://cwe.mitre.org/data/definitions/89.html</span></p>
+</div>
+<span class="pgn" aria-hidden="true">47 / 54</span>
+<aside class="notes"><p>ここまでの話で、パッチを出す日までは、脆弱性の詳細は伏せられる、と話しました。では、パッチと一緒に公開される情報には、何が書かれているのでしょうか。</p><p>最初に「CVE は脆弱性の通し番号」と説明しました。番号には、その脆弱性についての記載が付きます。これを CVE レコードと言います。CVE の番号は、公開の前に「予約」だけしておくことができて、記載の中身は公開のときに埋められます。予告の段階で番号だけ見えて中身がない、ということがあるのはこのためです。</p><p>記載に書かれるのは、どの製品のどのバージョンが影響を受けるか、どんな種類の脆弱性か、悪用されると何ができてしまうか、そしてどれくらい深刻か、です。脆弱性の種類には、CWE という、脆弱性の種類の分類の番号が付くことがあります。CWE は、MITRE という米国の団体がまとめている一覧で、たとえば SQL インジェクションは CWE-89 です。深刻度は CVSS という物差しで表します。CVSS は次のスライドで説明します。</p><p>記載のデータの中では、説明文は descriptions、影響を受ける製品とバージョンは affected、種類は problemTypes、深刻度は metrics という欄に入っています。まずは説明文を読めば、製品とバージョン、種類、悪用されると何ができてしまうかが、おおよそわかります。</p><p>一方で、どの URL にどんな入力を送れば攻撃できるのか、という手順は、記載には書かれません。つまり、攻撃の設計図は伏せたまま、守る側が判断するための概要だけが公開されている、ということです。</p><p>CVE の番号と記載の仕組みは、CVE Program という、公開された脆弱性を見つけて一覧にする国際的な取り組みが運営しています。記載を書くのは、その中で番号を付けることを認められた組織で、CNA と呼ばれます。そこに、ほかの認められた組織が、深刻度の点数などをあとから書き足すこともあります。</p></aside>
+</section>
+<section class="slide l-scale" data-src="32" data-part="0">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal">CVE の読み方：深刻度（CVSS）</h2>
+<div class="body">
+<p class="lead reveal"><span class="term"><strong>CVSS</strong>：</span>脆弱性の深刻度を 0〜10 点で表す、世界共通の物差し</p>
+<ul class="scale"><li class="reveal"><span class="t">段階：9.0 以上 <strong>Critical</strong>（緊急）、7.0〜 <strong>High</strong>（重要）、4.0〜 <strong>Medium</strong>（警告）、0.1〜 <strong>Low</strong>（注意）</span></li><li class="reveal"><span class="t">理由を表す <strong>ベクトル</strong> も付く：<code>AV:N</code> ネットワーク越しに攻撃できる、<code>PR:N</code> ログイン不要、<code>UI:N</code> 利用者の操作が不要</span></li></ul>
+<p class="src">出典：FIRST「CVSS v3.1 Specification」<span class="url">https://www.first.org/cvss/v3.1/specification-document</span></p>
+<p class="src">IPA「共通脆弱性評価システム CVSS v3 概説」<span class="url">https://www.ipa.go.jp/security/vuln/scap/cvssv3.html</span></p>
+</div>
+<span class="pgn" aria-hidden="true">48 / 54</span>
+<aside class="notes"><p>記載の中で、どれくらい危ないかを表すのが CVSS です。CVSS は、脆弱性の深刻度を 0 点から 10 点で表す、世界共通の物差しで、FIRST という、世界各地のセキュリティの事故に対応するチームが集まる団体が決めています。</p><p>ここで紹介するのは、CVSS の v3.1 という版の決まりです。点数には段階が決まっていて、9.0 以上が Critical、7.0 から 8.9 が High、4.0 から 6.9 が Medium、0.1 から 3.9 が Low、0.0 は None、つまり「なし」です。さっきの OpenSSL の予告で出てきた CRITICAL と HIGH も、この段階の名前です。IPA は、CVSS を日本語で「共通脆弱性評価システム」と呼び、段階をそれぞれ、緊急、重要、警告、注意と呼んでいます。IPA の資料の題名は CVSS v3 ですが、段階の分け方は、FIRST の v3.1 の決まりと同じです。</p><p>点数だけでなく、なぜその点数になったのかを表す「ベクトル」という文字列も付きます。ベクトルは「記号:値」を斜線でつないだもので、記号はほかにもありますが、まずは 3 つ覚えてください。AV は攻撃元、PR は必要な権限、UI は利用者の操作です。値の N は、AV ならネットワーク、PR と UI なら「なし」を表します。たとえば AV:N は、ネットワーク越しに攻撃できる、つまりインターネットのどこからでも狙えるという意味です。PR:N は、攻撃するのにログインが要らない。UI:N は、利用者が何かをクリックしなくても攻撃が成り立つ、という意味です。この 3 つがそろっていると、攻撃者にとって、とても狙いやすい脆弱性だとわかります。もう 1 組、C、I、A も見ておくと便利です。それぞれ、情報が漏れる、書き換えられる、止められる、という被害の大きさで、H は大きいことを表します。</p><p>注意してほしいのは、記載に載っている点数は、欄の名前で言うと baseScore、段階は baseSeverity で、「基本評価」と呼ばれる、脆弱性そのものの深刻度だということです。CVSS には、利用者の環境に合わせて点数を直すための「環境評価」という基準も別にあります。自分たちの環境で本当に危ないかは、その製品を使っているか、インターネットに出しているか、などで変わります。また、実際に悪用されているかどうかは、最初に紹介した KEV カタログで確かめられます。</p><p>また、1 つの CVE に、複数の組織が点数を付けていることがあります。次の例でも、CISA と NVD がそれぞれ点数を付けています。NVD は、米国の NIST という政府機関が運営している、脆弱性のデータベースです。点数を見るときは、どの組織が付けた点数かも見てください。</p></aside>
+</section>
+<section class="slide l-record" data-src="33" data-part="0">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal">CVE の読み方：例（CVE-2023-34362）</h2><span class="dots" aria-hidden="true"><i class="on"></i><i class=""></i></span>
+<div class="body">
+<p class="lead reveal">SQL インジェクションの事例で紹介した MOVEit Transfer の記載</p>
+<table class="record"><thead><tr><th>項目</th><th>記載 → 読み取れること</th></tr></thead><tbody><tr class="reveal"><td>製品</td><td>2023.0.1 より前など → 自分たちが使っているか</td></tr><tr class="reveal"><td>種類</td><td>SQL インジェクション（CWE-89）</td></tr><tr class="reveal"><td>できてしまうこと</td><td>ログインなしでデータベースに入れる → 盗まれる・消される</td></tr></tbody></table>
+</div>
+<span class="pgn" aria-hidden="true">49 / 54</span>
+<aside class="notes"><p>実際の記載を読んでみます。SQL インジェクションの事例で紹介した MOVEit Transfer の CVE-2023-34362 です。</p><p>記載の説明文には、まず、MOVEit Transfer の 2023.0.1 より前のバージョンなどが影響を受ける、と書かれています。ここで、自分たちがこの製品のこのバージョンを使っているかがわかります。</p><p>種類は SQL インジェクションで、CWE-89 が付いています。そして、ログインしていない攻撃者が、MOVEit Transfer のデータベースに入れてしまう、と書かれています。データベースの中身を読まれたり、書き換えられたり、消されたりするおそれがある、ということです。</p><p>深刻度は、CISA が付けた点数も、NVD が付けた点数も 9.8 で、Critical です。ベクトルは AV:N、PR:N、UI:N なので、インターネット越しに、ログインなしで、誰の操作も要らずに狙えるとわかります。さらに、KEV カタログに 2023 年 6 月 2 日に追加されていて、実際に攻撃に使われています。</p><p>ここまで読めば、「この製品を使っているなら、すぐに更新しなければならない」と判断できます。一方で、どの URL にどんな文字列を送れば攻撃できるのかは、記載のどこにも書かれていません。攻撃の手がかりは渡さずに、守る側が判断するための情報だけが公開されている、ということが実際の記載からもわかります。</p></aside>
+</section>
+<section class="slide l-record" data-src="33" data-part="1">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal" data-repeat>CVE の読み方：例（CVE-2023-34362）</h2><span class="dots" aria-hidden="true"><i class=""></i><i class="on"></i></span>
+<div class="body">
+<table class="record"><thead data-repeat><tr><th>項目</th><th>記載 → 読み取れること</th></tr></thead><tbody><tr class="reveal"><td>深刻度</td><td>9.8 Critical、<code>AV:N/PR:N/UI:N</code> → ネット越しに誰でも狙える</td></tr><tr class="reveal"><td>悪用</td><td>2023-06-02 に KEV に追加 → 実際に攻撃されている</td></tr></tbody></table>
+<p class="src">出典：CVE レコード <span class="url">https://cveawg.mitre.org/api/cve/CVE-2023-34362</span> ／ NVD <span class="url">https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=CVE-2023-34362</span></p>
+</div>
+<span class="pgn" aria-hidden="true">50 / 54</span>
+<aside class="notes" data-repeat><p>実際の記載を読んでみます。SQL インジェクションの事例で紹介した MOVEit Transfer の CVE-2023-34362 です。</p><p>記載の説明文には、まず、MOVEit Transfer の 2023.0.1 より前のバージョンなどが影響を受ける、と書かれています。ここで、自分たちがこの製品のこのバージョンを使っているかがわかります。</p><p>種類は SQL インジェクションで、CWE-89 が付いています。そして、ログインしていない攻撃者が、MOVEit Transfer のデータベースに入れてしまう、と書かれています。データベースの中身を読まれたり、書き換えられたり、消されたりするおそれがある、ということです。</p><p>深刻度は、CISA が付けた点数も、NVD が付けた点数も 9.8 で、Critical です。ベクトルは AV:N、PR:N、UI:N なので、インターネット越しに、ログインなしで、誰の操作も要らずに狙えるとわかります。さらに、KEV カタログに 2023 年 6 月 2 日に追加されていて、実際に攻撃に使われています。</p><p>ここまで読めば、「この製品を使っているなら、すぐに更新しなければならない」と判断できます。一方で、どの URL にどんな文字列を送れば攻撃できるのかは、記載のどこにも書かれていません。攻撃の手がかりは渡さずに、守る側が判断するための情報だけが公開されている、ということが実際の記載からもわかります。</p></aside>
+</section>
+<section class="slide l-mission" data-src="34" data-part="0">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal">演習の案内</h2>
+<div class="body">
+<p class="lead reveal">講義のあとは自分の PC で手を動かします（時間の制限なし）</p>
+<ul class="mission"><li class="reveal"><span class="t">研修用にわざと脆弱に作った練習用のお店 <strong>れんしゅう商店</strong> を自分の PC の中だけで動かす</span></li><li class="reveal"><span class="t">SQL インジェクション・XSS・CSRF・OS コマンドインジェクションを、攻撃する側と攻撃される側の両方から体験する</span></li><li class="reveal"><span class="t">手順は <code>exercises/README.md</code> を見る</span></li></ul>
+<p class="lead reveal"><strong>必ず守ること</strong>：攻撃を試してよいのは自分の PC に立てたれんしゅう商店だけ</p>
+</div>
+<span class="pgn" aria-hidden="true">51 / 54</span>
+<aside class="notes"><p>講義のあとは演習です。時間の制限はないので、自分のペースで進めてください。</p><p>れんしゅう商店という、研修用にわざと脆弱に作った練習用のお店を、自分の PC の中だけで動かします。今日話した古典的な 4 つの攻撃、SQL インジェクション・XSS・CSRF・OS コマンドインジェクションを、実際に体験できます。どの演習も、まず攻撃者になって攻撃を成功させ、次にお店を作った側になって、サーバーのログと原因のコードを見ます。最後に対策したコードに切り替えて、同じ攻撃が失敗することを確かめます。手順は exercises の README に書いてあります。</p><p>1 つだけ、必ず守ってください。攻撃を試してよいのは、自分の PC に立てたれんしゅう商店だけです。会社のシステムや、他人のサイトに試すことは絶対にしないでください。許可なく他人のシステムに攻撃を試すと、不正アクセス禁止法などの法律に触れるおそれがあります。</p></aside>
+</section>
+<section class="slide l-cards" data-src="35" data-part="0">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal">研修のあとも、情報を追い続ける</h2>
+<div class="body">
+<ul class="cards"><li class="reveal"><span class="t">X で JPCERT/CC・IPA などのアカウントをリストにまとめ、毎日 1 回見る</span></li><li class="reveal"><span class="t">自分が使っている技術の名前と「脆弱性」で検索する</span></li><li class="reveal"><span class="t">ニュースだけで判断せず、公式の発表まで読む</span></li></ul>
+<p class="lead reveal">情報源の一覧と追い方は <code>resources.md</code> にまとめた</p>
+</div>
+<span class="pgn" aria-hidden="true">52 / 54</span>
+<aside class="notes"><p>最後に、研修のあとの話です。今日の内容は、半年もすれば一部が古くなります。だからこそ、自分で情報を追い続けることが大事です。</p><p>おすすめは X です。JPCERT/CC や IPA などのアカウントを「セキュリティ」というリストにまとめて、1 日 1 回リストを開くだけで、大きなニュースは追えます。JPCERT/CC は、日本でセキュリティの事故の相談を受けて調整している組織です。</p><p>それから、自分が使っている言語やフレームワークの名前と「脆弱性」という言葉で、ときどき検索してみてください。</p><p>そして、X の投稿やニュースだけで判断せず、リンク先の公式の発表まで読むことです。</p><p>情報源の一覧と、具体的な追い方は resources.md にまとめてあります。</p></aside>
+</section>
+<section class="slide l-summary" data-src="36" data-part="0">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal">まとめ</h2><span class="dots" aria-hidden="true"><i class="on"></i><i class=""></i></span>
+<div class="body">
+<ul class="summary"><li class="reveal"><span class="t">攻撃の多くは <strong>フレームワークの安全な書き方から外れたところ</strong> が入り口になる</span></li><li class="reveal"><span class="t">古典的な 4 つ：プレースホルダ・エスケープ・シェルを通さない・CSRF トークン</span></li></ul>
+</div>
+<span class="pgn" aria-hidden="true">53 / 54</span>
+<aside class="notes"><p>まとめです。</p><p>攻撃の多くは、フレームワークの安全な書き方から外れたところが入り口になります。</p><p>古典的な 4 つの攻撃には、プレースホルダ、エスケープ、シェルを通さない、CSRF トークン、で備えます。</p><p>近年多い攻撃には、外からの入り口の更新、権限をしぼること、バックアップ、ライブラリの管理、多要素認証、で備えます。</p><p>そして、研修のあとも、情報を追い続けてください。</p><p>このあとは演習です。おつかれさまでした。</p></aside>
+</section>
+<section class="slide l-summary" data-src="36" data-part="1">
+<div class="chrome" aria-hidden="true"></div>
+<h2 class="reveal" data-repeat>まとめ</h2><span class="dots" aria-hidden="true"><i class=""></i><i class="on"></i></span>
+<div class="body">
+<ul class="summary"><li class="reveal"><span class="t">近年多い攻撃：入り口の更新・権限をしぼる・バックアップ・依存の管理・多要素認証</span></li><li class="reveal"><span class="t">研修のあとも、情報を追い続ける</span></li></ul>
+</div>
+<span class="pgn" aria-hidden="true">54 / 54</span>
+<aside class="notes" data-repeat><p>まとめです。</p><p>攻撃の多くは、フレームワークの安全な書き方から外れたところが入り口になります。</p><p>古典的な 4 つの攻撃には、プレースホルダ、エスケープ、シェルを通さない、CSRF トークン、で備えます。</p><p>近年多い攻撃には、外からの入り口の更新、権限をしぼること、バックアップ、ライブラリの管理、多要素認証、で備えます。</p><p>そして、研修のあとも、情報を追い続けてください。</p><p>このあとは演習です。おつかれさまでした。</p></aside>
+</section>
+</main>
+</div>
+<div class="progress" id="progress"></div>
+<div class="help" aria-hidden="true">N: notes ・ P: presenter</div>
+<aside class="notes-panel" id="notesPanel" aria-live="polite"><header><span id="notesNum"></span><span id="notesClock"></span></header><div id="notesBody"></div></aside>
+<script>
+/* ===========================================
+   SLIDE PRESENTATION CONTROLLER
+   ← → / Space / PageUp・PageDown / ホイール / スワイプで移動
+   N：発表者ノートを下に出す　P：発表者用の別ウィンドウを開く
+   URL の #12 で 12 枚目を開く
+   =========================================== */
+class SlidePresentation {
+  constructor() {
+    this.slides = [...document.querySelectorAll('.slide')];
+    this.stage = document.getElementById('deckStage');
+    this.viewport = document.getElementById('deckViewport');
+    this.notes = document.getElementById('notesPanel');
+    this.current = 0; this.step = 0;
+    this.peer = null; // 発表者ウィンドウ（または開いた元のウィンドウ）
+    this.started = Date.now();
+    this.presenter = location.hash.startsWith('#presenter');
+    if (this.presenter) { document.body.classList.add('presenter'); this.peer = window.opener; }
+    this.setupScale(); this.setupKeys(); this.setupTouch(); this.setupWheel(); this.setupPeer();
+    // #12 で 12 枚目、#12.3 で 12 枚目の例を 3 段目まで出した状態で開く
+    const m = location.hash.match(/(\d+)(?:\.(\d+))?/);
+    this.show(m ? parseInt(m[1], 10) - 1 : 0, false, m && m[2] ? parseInt(m[2], 10) : 1);
+    setInterval(() => this.tick(), 1000);
+  }
+  setupScale() {
+    const scale = () => {
+      const r = this.viewport.getBoundingClientRect();
+      const f = Math.min(r.width / 1920, r.height / 1080);
+      this.stage.style.transform = `translate(${(r.width - 1920 * f) / 2}px, ${(r.height - 1080 * f) / 2}px) scale(${f})`;
+    };
+    scale(); addEventListener('resize', scale); this.rescale = scale;
+  }
+  setupKeys() {
+    document.addEventListener('keydown', (e) => {
+      if (['ArrowRight', 'ArrowDown', ' ', 'PageDown'].includes(e.key)) { e.preventDefault(); this.next(); }
+      else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); this.prev(); }
+      else if (e.key === 'Home') this.show(0);
+      else if (e.key === 'End') this.show(this.slides.length - 1);
+      else if (e.key === 'n' || e.key === 'N') this.notes.classList.toggle('open');
+      else if ((e.key === 'p' || e.key === 'P') && !this.presenter) this.openPresenter();
+    });
+  }
+  setupTouch() {
+    let x0 = null;
+    addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+    addEventListener('touchend', (e) => {
+      if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0;
+      if (Math.abs(dx) > 40) (dx < 0 ? this.next() : this.prev()); x0 = null;
+    });
+  }
+  setupWheel() {
+    let lock = false;
+    addEventListener('wheel', (e) => {
+      if (lock || Math.abs(e.deltaY) < 30 || this.notes.contains(e.target)) return;
+      lock = true; setTimeout(() => (lock = false), 600); (e.deltaY > 0 ? this.next() : this.prev());
+    }, { passive: true });
+  }
+  /* 2 つのウィンドウで同じスライドを表示する（file:// でも動くよう postMessage を使う） */
+  setupPeer() {
+    addEventListener('message', (e) => {
+      if (e.data && e.data.deck === 'goto') { if (!this.peer) this.peer = e.source; this.show(e.data.i, false, e.data.step); }
+    });
+  }
+  openPresenter() {
+    this.peer = window.open(location.href.split('#')[0] + '#presenter' + (this.current + 1), 'presenter', 'width=1400,height=820');
+  }
+  /* 例のスライド（ol.demo）は、段を 1 つずつ出してから次のスライドへ進む */
+  steps(s = this.slides[this.current]) { return [...s.querySelectorAll('ol.demo > li')]; }
+  setStep(n) {
+    const st = this.steps(); this.step = Math.max(st.length ? 1 : 0, Math.min(n, st.length));
+    st.forEach((li, k) => li.classList.toggle('shown', k < this.step));
+  }
+  next() {
+    if (this.step < this.steps().length) { this.setStep(this.step + 1); this.sync(); }
+    else this.show(this.current + 1);
+  }
+  prev() {
+    if (this.step > 1) { this.setStep(this.step - 1); this.sync(); }
+    else { const i = this.current - 1; this.show(i, true, i >= 0 ? this.steps(this.slides[Math.max(0, i)]).length : 1); }
+  }
+  sync() {
+    if (!this.presenter) history.replaceState(null, '', '#' + (this.current + 1) + (this.steps().length ? '.' + this.step : ''));
+    if (this.peer && !this.peer.closed) this.peer.postMessage({ deck: 'goto', i: this.current, step: this.step }, '*');
+  }
+  show(i, broadcast = true, step = 1) {
+    this.current = Math.max(0, Math.min(i, this.slides.length - 1));
+    this.slides.forEach((s, k) => { s.classList.toggle('active', k === this.current); s.classList.toggle('visible', k === this.current); });
+    const s = this.slides[this.current];
+    document.getElementById('notesBody').innerHTML = s.querySelector('aside.notes').innerHTML;
+    document.getElementById('notesNum').textContent = `${this.current + 1} / ${this.slides.length}`;
+    document.getElementById('progress').style.width = `${(this.current + 1) / this.slides.length * 100}%`;
+    this.setStep(step);
+    if (!this.presenter) history.replaceState(null, '', '#' + (this.current + 1) + (this.steps().length ? '.' + this.step : ''));
+    if (broadcast && this.peer && !this.peer.closed) this.peer.postMessage({ deck: 'goto', i: this.current, step: this.step }, '*');
+  }
+  tick() {
+    const t = Math.floor((Date.now() - this.started) / 1000);
+    document.getElementById('notesClock').textContent = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+  }
+}
+window.deck = new SlidePresentation();
+</script>
+</body>
+</html>
