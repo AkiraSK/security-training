@@ -1,0 +1,13 @@
+{
+  "name": "renshu-shoten",
+  "private": true,
+  "type": "module",
+  "description": "研修の演習で使う、わざと脆弱に作った練習用のお店",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
+}

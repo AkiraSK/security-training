@@ -1,7 +1,14 @@
 services:
-  juice-shop:
-    # 学習用に意図的に脆弱に作られた Web アプリ（OWASP Juice Shop）
-    image: bkimminich/juice-shop:v20.4.0
+  app:
+    # 研修用にわざと脆弱に作った練習用のお店（app/ の TypeScript のコード）
+    build: ./app
     ports:
       # 127.0.0.1 にだけ公開し、ほかの PC からはつながらないようにする
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:3000:3000" # お店
+      - "127.0.0.1:3001:3001" # CSRF の演習で使うわなのページ
+    # OS コマンドインジェクションでコマンドを実行されても被害が広がらないよう、権限を絞る
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true

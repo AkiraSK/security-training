@@ -1,2 +1,4 @@
 # direnv が自動で作るキャッシュ
 .direnv/
+# 型チェックのために入れるライブラリ
+node_modules/

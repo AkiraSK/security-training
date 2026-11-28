@@ -12,7 +12,8 @@
       devShells = forAll (pkgs: {
         default = pkgs.mkShell {
           # 演習の確かめ方で使うツール。docker は事前準備で入れたものを使う
-          packages = [ pkgs.curl pkgs.jq ];
+          # nodejs は、アプリのコードの型チェック（npm run typecheck）に使う
+          packages = [ pkgs.curl pkgs.jq pkgs.nodejs_24 ];
         };
       });
     };
