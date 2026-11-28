@@ -1,0 +1,7 @@
+services:
+  juice-shop:
+    # 学習用に意図的に脆弱に作られた Web アプリ（OWASP Juice Shop）
+    image: bkimminich/juice-shop:v20.4.0
+    ports:
+      # 127.0.0.1 にだけ公開し、ほかの PC からはつながらないようにする
+      - "127.0.0.1:3000:3000"
